@@ -190,6 +190,14 @@ Said after driving the first oscillators, with growth speed on one.
 > being or needing an oscillator. i think all sweeps were thought of that
 > way.
 
+## 2026-12-05 — a more organic flow
+
+Said after driving every sweep on an oscillator.
+
+> oscillators make for more organic flow. for example now stars that reduce
+> in size often overtake one another. and the colour seems to be more organic
+> in it's distribution.
+
 ## Open questions
 
 Questions the build could not answer by itself. Each is left as a setting or

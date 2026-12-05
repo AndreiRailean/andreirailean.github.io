@@ -299,6 +299,16 @@ the piece is still being found.
   and adds noise to every edge): each route against its own period moved
   5–44% of pixels; the same switch with its layer off moved 0–0.3%.
 
+  **What one costs** (2026-12-05, 1200×900 headless, timing 60× `settle(0)`,
+  which only draws, alternating cases in one page): a read is 60–190 ns, random
+  dearest. Every route on one oscillator per line drew a frame in 11.6 ms
+  against 10.2 (noise ±0.1), and all of it was the lines' swing. That's the
+  **period, not the oscillator**: `rampOf` lays sixteen stops a swing, so a
+  0.5 s period makes up to 64 stops a line. The own period at 0.5 s costs the
+  same; the oscillator at the own 6 s period costs nothing. In the address, the
+  three oscillators and their routes are 89 of 412 bits, 85 characters against
+  65 without them.
+
   **A canvas in the panel is a canvas**: the piece's own `canvas` rule
   (fixed, full-screen) took the shape icons too and stretched them across
   the page; it is `#field` now.

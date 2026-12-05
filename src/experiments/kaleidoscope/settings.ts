@@ -308,7 +308,7 @@ const WIDTH_TRACK: Track = { min: WIDTH_MIN, max: WIDTH_MAX, step: 0.05, scale: 
 
 const SEED_BOUNDS = { min: 0, max: 999_999 }
 
-export const GROUP_ORDER = ["kaleidoscope", "growth", "look", "motion", "ground", "oscillators"] as const
+export const GROUP_ORDER = ["kaleidoscope", "growth", "look", "motion", "ground", "osc 1", "osc 2", "osc 3"] as const
 
 /**
  * The farthest a straight root from the sides can grow under mirror before it
@@ -1073,8 +1073,8 @@ export const CONTROLS: Control[] = [
   {
     kind: "choice",
     key: "osc1Shape",
-    label: "osc 1",
-    group: "oscillators",
+    label: "shape",
+    group: "osc 1",
     options: /* @__PURE__ */ OSC_SHAPES.map((value) => ({ value, label: value, icon: () => shapeIcon(value) })),
     hint: "Oscillator 1's shape. Sine and triangle swing smoothly there and back; saw climbs and drops; square jumps between the two ends; random wanders smoothly to a new value each period.",
     inert: (settings: Settings) => !usesOsc(settings, "osc1"),
@@ -1082,8 +1082,8 @@ export const CONTROLS: Control[] = [
   {
     kind: "slider",
     key: "osc1Period",
-    label: "osc 1 period",
-    group: "oscillators",
+    label: "period",
+    group: "osc 1",
     min: 0.25,
     max: 60,
     step: 0.05,
@@ -1095,8 +1095,8 @@ export const CONTROLS: Control[] = [
   {
     kind: "slider",
     key: "osc1Spread",
-    label: "osc 1 spread",
-    group: "oscillators",
+    label: "spread",
+    group: "osc 1",
     min: 0,
     max: 0.9,
     step: 0.05,
@@ -1107,8 +1107,8 @@ export const CONTROLS: Control[] = [
   {
     kind: "choice",
     key: "osc1Voice",
-    label: "osc 1 per",
-    group: "oscillators",
+    label: "per",
+    group: "osc 1",
     options: [
       { value: "scene", label: "scene" },
       { value: "root", label: "root" },
@@ -1120,8 +1120,8 @@ export const CONTROLS: Control[] = [
   {
     kind: "choice",
     key: "osc2Shape",
-    label: "osc 2",
-    group: "oscillators",
+    label: "shape",
+    group: "osc 2",
     options: /* @__PURE__ */ OSC_SHAPES.map((value) => ({ value, label: value, icon: () => shapeIcon(value) })),
     hint: "Oscillator 2's shape. Sine and triangle swing smoothly there and back; saw climbs and drops; square jumps between the two ends; random wanders smoothly to a new value each period.",
     inert: (settings: Settings) => !usesOsc(settings, "osc2"),
@@ -1129,8 +1129,8 @@ export const CONTROLS: Control[] = [
   {
     kind: "slider",
     key: "osc2Period",
-    label: "osc 2 period",
-    group: "oscillators",
+    label: "period",
+    group: "osc 2",
     min: 0.25,
     max: 60,
     step: 0.05,
@@ -1142,8 +1142,8 @@ export const CONTROLS: Control[] = [
   {
     kind: "slider",
     key: "osc2Spread",
-    label: "osc 2 spread",
-    group: "oscillators",
+    label: "spread",
+    group: "osc 2",
     min: 0,
     max: 0.9,
     step: 0.05,
@@ -1154,8 +1154,8 @@ export const CONTROLS: Control[] = [
   {
     kind: "choice",
     key: "osc2Voice",
-    label: "osc 2 per",
-    group: "oscillators",
+    label: "per",
+    group: "osc 2",
     options: [
       { value: "scene", label: "scene" },
       { value: "root", label: "root" },
@@ -1167,8 +1167,8 @@ export const CONTROLS: Control[] = [
   {
     kind: "choice",
     key: "osc3Shape",
-    label: "osc 3",
-    group: "oscillators",
+    label: "shape",
+    group: "osc 3",
     options: /* @__PURE__ */ OSC_SHAPES.map((value) => ({ value, label: value, icon: () => shapeIcon(value) })),
     hint: "Oscillator 3's shape. Sine and triangle swing smoothly there and back; saw climbs and drops; square jumps between the two ends; random wanders smoothly to a new value each period.",
     inert: (settings: Settings) => !usesOsc(settings, "osc3"),
@@ -1176,8 +1176,8 @@ export const CONTROLS: Control[] = [
   {
     kind: "slider",
     key: "osc3Period",
-    label: "osc 3 period",
-    group: "oscillators",
+    label: "period",
+    group: "osc 3",
     min: 0.25,
     max: 60,
     step: 0.05,
@@ -1189,8 +1189,8 @@ export const CONTROLS: Control[] = [
   {
     kind: "slider",
     key: "osc3Spread",
-    label: "osc 3 spread",
-    group: "oscillators",
+    label: "spread",
+    group: "osc 3",
     min: 0,
     max: 0.9,
     step: 0.05,
@@ -1201,8 +1201,8 @@ export const CONTROLS: Control[] = [
   {
     kind: "choice",
     key: "osc3Voice",
-    label: "osc 3 per",
-    group: "oscillators",
+    label: "per",
+    group: "osc 3",
     options: [
       { value: "scene", label: "scene" },
       { value: "root", label: "root" },
