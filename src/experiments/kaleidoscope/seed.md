@@ -149,6 +149,25 @@ Said once the join was sealed.
 > mirror" is where the paint goes to the end of the segment but can't quite
 > fill it.
 
+## 2026-12-05 — out of lockstep, oscillators first
+
+Said when the next steps were offered: old mirrors favouring the centre, a
+one-way sweep, rules of its own for the moving layer.
+
+> I'm ok with old mirror as is. Giving central bias to old mirror requires a
+> setting and I feel that invites another layer with controls instead of just
+> hardcoded preference. We can get back to it later.
+> I think once first reusable oscillators are in they'll change the approach
+> to many things, so even the questions of a one-way sweep become an
+> oscillator.
+> The rules for moving layer is an interesting offer. I was looking at the
+> screen and was feeling that it's too much "in lockstep" and was wishing
+> that it had different timings of things. Maybe that's just a natural
+> consequence of so many things moving that it ends up feeling like a grid
+> and a click are in play. Or maybe if some things were growing slower than
+> others it would make it feel a lot more varied. Probably another use for an
+> oscillator.
+
 ## Open questions
 
 Questions the build could not answer by itself. Each is left as a setting or
