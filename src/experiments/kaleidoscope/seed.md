@@ -198,6 +198,15 @@ Said after driving every sweep on an oscillator.
 > in size often overtake one another. and the colour seems to be more organic
 > in it's distribution.
 
+## 2026-12-05 — a colour that changes through a line's life
+
+Said of lines under a per-line hue oscillator, which take a new colour each
+time they carry on past a turning point.
+
+> ah, so the moving line can now change its colour. that's nice. i didn't
+> notice that before. i thought hue assignment was for the lifetime of the
+> line. looks like moving lines change their colour throughout their life
+
 ## Open questions
 
 Questions the build could not answer by itself. Each is left as a setting or

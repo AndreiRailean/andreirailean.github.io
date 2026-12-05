@@ -276,6 +276,15 @@ the piece is still being found.
   Addresses written while it sat on the oscillator keep it: `osc<n>Voice`
   is retired and still decoded, and normalize hands it to each route on that
   oscillator that the address doesn't give its own per.
+  **Per line is not fixed for a line's life**: `voiceKey` hashes
+  `line.depth`, which `decide` bumps each time a line carries on past a
+  decision point, so the whole line, drawn part included, takes a new hue (or
+  width, or swing) there even when read at birth. Measured on the dome, 20 s:
+  13 recolourings of drawn lines per line, 0 per root or scene. Andrei saw it
+  and liked it ("the moving line can now change its colour. that's nice"), and
+  the dome's hint describes it, so it stays until he decides; making "at
+  birth" hold means keying on the depth a line was born at. A family's
+  `births` also changes under its gone lines, which are never drawn.
   Growth speed,
   the width band and the hue sweep can each follow one in
   place of their slider, read live or at the moment a line or family was
