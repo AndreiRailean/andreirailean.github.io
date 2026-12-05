@@ -535,6 +535,10 @@ exports[`kaleidoscope > has not edited a slot in place 1`] = `
   "widthWhen enum live|birth",
   "hueBy enum slider|osc1|osc2|osc3",
   "hueWhen enum live|birth",
+  "groundSwingBy enum slider|osc1|osc2|osc3",
+  "lineSwingBy enum slider|osc1|osc2|osc3",
+  "mirrorWearBy enum slider|osc1|osc2|osc3",
+  "motionBy enum slider|osc1|osc2|osc3",
 ]
 `;
 

@@ -280,3 +280,25 @@ the piece is still being found.
   construction. Under the dome at 10–30%/s, oscillator 1 per root read at
   birth gave 9–15 different rates at a time between 1× and 3×; per scene,
   one.
+
+  **Every sweep can follow one too** (`ROUTES` in `settings.ts`): the
+  ground's and the lines' tone swings, old mirrors' wear, and the moving
+  layer's slide and sweep each take "own period" (the built-in sine, as
+  before) or an oscillator, whose value replaces the sine's 0–1 and whose
+  period replaces the period slider (greyed meanwhile). The gates stay
+  built-in square waves: holding a swing needs its on-time integrated, which
+  a shape in general has no closed form for. Slide and sweep read the same
+  oscillator on two keys, so they keep apart; one-way slide under an
+  oscillator slides from the root by its value, so a saw is a one-way
+  slide that jumps back. A hue oscillator **replaces colour by entirely**,
+  copy colouring and straight ground strokes included, so colour by greys
+  out; straight strokes now draw their colour's random number whatever
+  colours them, so colour by moves no stroke's start (every straight preset
+  already drew it, so none moved). Measured by canvas diff under
+  `settle()` with spin 0 (spin's angle carries the live frame's fraction
+  and adds noise to every edge): each route against its own period moved
+  5–44% of pixels; the same switch with its layer off moved 0–0.3%.
+
+  **A canvas in the panel is a canvas**: the piece's own `canvas` rule
+  (fixed, full-screen) took the shape icons too and stretched them across
+  the page; it is `#field` now.

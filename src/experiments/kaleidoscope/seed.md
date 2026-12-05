@@ -179,6 +179,17 @@ one-way sweep, rules of its own for the moving layer.
 > it is used to pick a line thickness for the next iteration, is something to
 > try. whether every control can be oscillated or only a select few.
 
+## 2026-12-05 — out of lockstep, and every sweep an oscillator
+
+Said after driving the first oscillators, with growth speed on one.
+
+> i do like the timing oscillator. things now grow at different speeds and it
+> doesn't have the same lockstep feeling anymore.
+>
+> did you implement an oscillator in all places i initially called out as
+> being or needing an oscillator. i think all sweeps were thought of that
+> way.
+
 ## Open questions
 
 Questions the build could not answer by itself. Each is left as a setting or
@@ -229,8 +240,10 @@ a preset rather than decided.
   by chance, a gap and a wear oscillator. Andrei saw the seam at its best in
   the central star; a share that favoured roots planted at the centre, or a
   thread that frayed by distance from it, would aim it there; not built.
-- **Which controls can follow an oscillator.** Only three so far: growth
-  speed, the width band and the hue sweep. Each takes its slider, or one of
-  three oscillators, read live or at birth. Whether every control should, and
+- **Which controls can follow an oscillator.** Growth speed, the width band
+  and the hue sweep, each read live or at birth; and every sweep: the two
+  tone swings, old mirrors' wear, and the moving layer's slide and sweep.
+  The swing gates are still their own square waves, since a gate that holds
+  a swing has to add up its open time. Whether every control should, and
   how one that decides what grows (segments, step) would follow one without
   regrowing the drawing, is open.

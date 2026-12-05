@@ -50,9 +50,18 @@ function wander(key: number, x: number) {
 export function oscValue(osc: Osc, key: number, t: number): number {
   const { phase, stray } = voiceOf(key)
   const period = Math.max(0.05, osc.period * (1 + Math.min(0.95, osc.spread) * stray))
-  const x = t / period + phase
+  return waveAt(osc.shape, t / period + phase, key)
+}
+
+/** The shortest period any voice of `osc` runs at, in seconds. */
+export function shortestPeriod(osc: Osc) {
+  return Math.max(0.05, osc.period * (1 - Math.min(0.95, osc.spread)))
+}
+
+/** A shape's value `x` cycles in, 0 to 1; `key` picks the random shape's values. */
+export function waveAt(shape: OscShape, x: number, key = 0): number {
   const f = x - Math.floor(x)
-  switch (osc.shape) {
+  switch (shape) {
     case "sine":
       return 0.5 - 0.5 * Math.cos(2 * Math.PI * f)
     case "triangle":

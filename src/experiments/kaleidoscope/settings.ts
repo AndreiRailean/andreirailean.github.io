@@ -3,7 +3,7 @@ import { clamp, onTracks, oneOf, packedAddress, reroller } from "@/experiments/s
 import type { Slot } from "@/experiments/address"
 import type { Control as KitControl, SliderControl, Track } from "@/experiments/kit/controls"
 import type { Chrome } from "@/experiments/piece"
-import { OSC_SHAPES, OSC_VOICES, type OscShape, type OscVoice } from "@/experiments/kaleidoscope/oscillator"
+import { OSC_SHAPES, OSC_VOICES, waveAt, type OscShape, type OscVoice } from "@/experiments/kaleidoscope/oscillator"
 
 /**
  * The clock rate this piece's 1× stands for, as a multiple of real time. The
@@ -187,9 +187,69 @@ export type Settings = {
   /** What places each line along the hue sweep in place of `colourBy`: nothing, or an oscillator. */
   hueBy: Source
   hueWhen: When
+  /** What the ground's tone swing follows: its own period, or an oscillator. */
+  groundSwingBy: Source
+  /** What the lines' tone swing follows: its own period, or an oscillator. */
+  lineSwingBy: Source
+  /** What opens and seals old mirrors' threads: `mirrorWear`'s own period, or an oscillator. */
+  mirrorWearBy: Source
+  /** What a moving family's slide and sweep follow: `motionPeriod`, or an oscillator. */
+  motionBy: Source
   seed: number
   /** The speed control's value: a multiple of `CLOCK_RATE`. The kit's — `kit/speed.ts`. */
   timescale: number
+}
+
+/** Every setting that can follow an oscillator in place of its own slider or period. */
+export const ROUTES = [
+  "speedBy",
+  "widthBy",
+  "hueBy",
+  "groundSwingBy",
+  "lineSwingBy",
+  "mirrorWearBy",
+  "motionBy",
+] as const
+
+/** Whether anything in the scene follows oscillator `osc`. */
+export const usesOsc = (settings: Settings, osc: Source) => ROUTES.some((key) => settings[key] === osc)
+
+/** A source dropdown's options, the first naming what the control follows without an oscillator. */
+const sourceOptions = (own: string) => [
+  { value: "slider", label: own },
+  { value: "osc1", label: "osc 1" },
+  { value: "osc2", label: "osc 2" },
+  { value: "osc3", label: "osc 3" },
+]
+
+/** An oscillator shape drawn as a cycle and a half of itself, for its button. */
+function shapeIcon(shape: OscShape): Node {
+  const width = 22
+  const height = 14
+  const ratio = Math.min(2, window.devicePixelRatio || 1)
+  const canvas = document.createElement("canvas")
+  canvas.width = width * ratio
+  canvas.height = height * ratio
+  canvas.style.width = `${width}px`
+  canvas.style.height = `${height}px`
+  const ctx = canvas.getContext("2d")
+  if (ctx) {
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    ctx.strokeStyle = "#fff"
+    ctx.lineWidth = 1.4
+    ctx.lineJoin = "round"
+    ctx.beginPath()
+    const steps = 66
+    for (let i = 0; i <= steps; i++) {
+      // Random takes a value a cycle, so it gets four to show it wandering.
+      const x = (i / steps) * (shape === "random" ? 4 : 1.5)
+      const y = 2 + (1 - waveAt(shape, x, 2)) * (height - 4)
+      if (i === 0) ctx.moveTo(1, y)
+      else ctx.lineTo(1 + (i / steps) * (width - 2), y)
+    }
+    ctx.stroke()
+  }
+  return canvas
 }
 
 type EnumKey =
@@ -214,6 +274,10 @@ type EnumKey =
   | "widthWhen"
   | "hueBy"
   | "hueWhen"
+  | "groundSwingBy"
+  | "lineSwingBy"
+  | "mirrorWearBy"
+  | "motionBy"
 export type NumericKey = Exclude<keyof Settings, EnumKey>
 
 export type Control = KitControl<string & keyof Settings>
@@ -513,12 +577,8 @@ export const CONTROLS: Control[] = [
     key: "speedBy",
     label: "growth by",
     group: "growth",
-    options: [
-      { value: "slider", label: "slider" },
-      { value: "osc1", label: "osc 1" },
-      { value: "osc2", label: "osc 2" },
-      { value: "osc3", label: "osc 3" },
-    ],
+    select: true,
+    options: /* @__PURE__ */ sourceOptions("slider"),
     hint: "Whether growth speed is the slider's, or follows an oscillator between the slider and growth to. Each root's family grows, holds and undraws at its own speed, so families fall out of step.",
   },
   {
@@ -586,12 +646,8 @@ export const CONTROLS: Control[] = [
     key: "widthBy",
     label: "width by",
     group: "look",
-    options: [
-      { value: "slider", label: "chance" },
-      { value: "osc1", label: "osc 1" },
-      { value: "osc2", label: "osc 2" },
-      { value: "osc3", label: "osc 3" },
-    ],
+    select: true,
+    options: /* @__PURE__ */ sourceOptions("chance"),
     hint: "What picks each line's width within the band: chance, as before, or an oscillator, low at the thin end and high at the thick.",
   },
   {
@@ -657,13 +713,10 @@ export const CONTROLS: Control[] = [
     key: "hueBy",
     label: "hue by",
     group: "look",
-    options: [
-      { value: "slider", label: "colour by" },
-      { value: "osc1", label: "osc 1" },
-      { value: "osc2", label: "osc 2" },
-      { value: "osc3", label: "osc 3" },
-    ],
-    hint: "What places each line along the hue sweep: colour by, as before, or an oscillator, from the hue at its low to the end of the sweep at its high. Needs some tint.",
+    select: true,
+    options: /* @__PURE__ */ sourceOptions("colour by"),
+    hint: "What picks each line's colour on the hue sweep: colour by, below, or an oscillator in its place. The oscillator at its low gives the hue; at its high, the hue plus the whole sweep; between, the colours between, in 24 steps. So with hue 164° and a sweep of 200°, a line runs from 164° to 4° (364°). Everything colour by did is off meanwhile, so it greys out. Needs some tint.",
+    inert: (settings: Settings) => settings.tint === 0,
   },
   {
     kind: "choice",
@@ -688,8 +741,8 @@ export const CONTROLS: Control[] = [
       { value: "age", label: "age" },
       { value: "copy", label: "copy" },
     ],
-    hint: "What the colour follows. Depth: how many decisions are behind a line, so colour moves outward. Root: each root and its offshoots one colour. Age: when a line grew, so the colours keep spreading over the drawing as it grows. Copy: each copy of the segment its own colour, which shows the tiling.",
-    inert: (settings: Settings) => settings.tint === 0,
+    hint: "What the colour follows. Depth: how many decisions are behind a line, so colour moves outward. Root: each root and its offshoots one colour. Age: when a line grew, so the colours keep spreading over the drawing as it grows. Copy: each copy of the segment its own colour, which shows the tiling. Off while hue by follows an oscillator.",
+    inert: (settings: Settings) => settings.tint === 0 || settings.hueBy !== "slider",
   },
   {
     kind: "slider",
@@ -703,6 +756,16 @@ export const CONTROLS: Control[] = [
     hint: "How far a line's colour swings dark and back as it grows, so it keeps the swing along its length as a ramp of light and dark. 0 keeps every line at full colour. The lines' swing runs apart from the ground's.",
   },
   {
+    kind: "choice",
+    key: "lineSwingBy",
+    label: "swing by",
+    group: "look",
+    select: true,
+    options: /* @__PURE__ */ sourceOptions("own period"),
+    hint: "What the lines' swing follows: its own period, below, or an oscillator, with the oscillator's shape, period and voice. The oscillator at its low is full colour, at its high as dark as swing goes. Read as a line grows, so it keeps the oscillation along its length.",
+    inert: (settings: Settings) => settings.lineSwing === 0,
+  },
+  {
     kind: "slider",
     key: "lineSwingPeriod",
     label: "swing period",
@@ -713,7 +776,7 @@ export const CONTROLS: Control[] = [
     scale: "log",
     format: (v) => `${v < 10 ? v.toFixed(1) : Math.round(v)}s`,
     hint: "Seconds one swing takes, dark and back. A line growing through it takes a ramp as long as it grows in that time, so a short period stripes it and a long one shades it.",
-    inert: (settings: Settings) => settings.lineSwing === 0,
+    inert: (settings: Settings) => settings.lineSwing === 0 || settings.lineSwingBy !== "slider",
   },
   {
     kind: "slider",
@@ -824,6 +887,16 @@ export const CONTROLS: Control[] = [
     inert: (settings: Settings) => settings.ground === 0,
   },
   {
+    kind: "choice",
+    key: "groundSwingBy",
+    label: "ground swing by",
+    group: "ground",
+    select: true,
+    options: /* @__PURE__ */ sourceOptions("own period"),
+    hint: "What the ground's swing follows: its own period, below, or an oscillator, with the oscillator's shape, period and voice. The oscillator at its low is the ground tone, at its high as dark as ground swing goes. Read as each growth paints, so it keeps the oscillation along its length.",
+    inert: (settings: Settings) => settings.ground === 0 || settings.groundSwing === 0,
+  },
+  {
     kind: "slider",
     key: "groundSwingPeriod",
     label: "ground swing period",
@@ -834,7 +907,8 @@ export const CONTROLS: Control[] = [
     scale: "log",
     format: (v) => `${v < 10 ? v.toFixed(1) : Math.round(v)}s`,
     hint: "Seconds one swing takes, dark and back. A line growing through it takes a ramp as long as it grows in that time, so a short period stripes it and a long one shades it.",
-    inert: (settings: Settings) => settings.ground === 0 || settings.groundSwing === 0,
+    inert: (settings: Settings) =>
+      settings.ground === 0 || settings.groundSwing === 0 || settings.groundSwingBy !== "slider",
   },
   {
     kind: "slider",
@@ -886,6 +960,17 @@ export const CONTROLS: Control[] = [
       settings.ground === 0 || settings.groundForm === "straight" || settings.oldMirrors === 0,
   },
   {
+    kind: "choice",
+    key: "mirrorWearBy",
+    label: "wear by",
+    group: "ground",
+    select: true,
+    options: /* @__PURE__ */ sourceOptions("mirror wear"),
+    hint: "What opens and seals old mirrors' threads: mirror wear's own period, below, or an oscillator, with its shape, period and voice. The oscillator at its low is sealed, at its high open as wide as mirror gap.",
+    inert: (settings: Settings) =>
+      settings.ground === 0 || settings.groundForm === "straight" || settings.oldMirrors === 0,
+  },
+  {
     kind: "slider",
     key: "mirrorWear",
     label: "mirror wear",
@@ -896,7 +981,10 @@ export const CONTROLS: Control[] = [
     format: (v) => (v === 0 ? "off" : `${v < 10 ? v.toFixed(1) : Math.round(v)}s`),
     hint: "Seconds of an oscillation that opens each old mirror's thread and seals it again, on each root's own phase: a chunk that reaches the mirror while it is open leaves a thread, one that reaches it while sealed leaves none. Off, every old mirror's thread is open.",
     inert: (settings: Settings) =>
-      settings.ground === 0 || settings.groundForm === "straight" || settings.oldMirrors === 0,
+      settings.ground === 0 ||
+      settings.groundForm === "straight" ||
+      settings.oldMirrors === 0 ||
+      settings.mirrorWearBy !== "slider",
   },
   {
     kind: "slider",
@@ -947,6 +1035,16 @@ export const CONTROLS: Control[] = [
     inert: (settings: Settings) => settings.moving === 0,
   },
   {
+    kind: "choice",
+    key: "motionBy",
+    label: "motion by",
+    group: "motion",
+    select: true,
+    options: /* @__PURE__ */ sourceOptions("own period"),
+    hint: "What a moving family's slide and sweep follow: motion period, below, or an oscillator, with its shape, period and voice. Slide and sweep each take it on a phase of their own. The oscillator's low and high are either end of the slide and the sweep; slide way out or in slides from the root one way, so a saw slides out and jumps back.",
+    inert: (settings: Settings) => settings.moving === 0 || (settings.slide === 0 && settings.sweep === 0),
+  },
+  {
     kind: "slider",
     key: "motionPeriod",
     label: "motion period",
@@ -957,7 +1055,8 @@ export const CONTROLS: Control[] = [
     scale: "log",
     format: (v) => `${v < 10 ? v.toFixed(1) : Math.round(v)}s`,
     hint: "Seconds one slide or sweep takes, there and back. Each family takes its own, within a third either way, and its own phase, so they never move in step.",
-    inert: (settings: Settings) => settings.moving === 0 || (settings.slide === 0 && settings.sweep === 0),
+    inert: (settings: Settings) =>
+      settings.moving === 0 || (settings.slide === 0 && settings.sweep === 0) || settings.motionBy !== "slider",
   },
   {
     kind: "slider",
@@ -976,16 +1075,9 @@ export const CONTROLS: Control[] = [
     key: "osc1Shape",
     label: "osc 1",
     group: "oscillators",
-    options: [
-      { value: "sine", label: "sine" },
-      { value: "triangle", label: "triangle" },
-      { value: "saw", label: "saw" },
-      { value: "square", label: "square" },
-      { value: "random", label: "random" },
-    ],
+    options: /* @__PURE__ */ OSC_SHAPES.map((value) => ({ value, label: value, icon: () => shapeIcon(value) })),
     hint: "Oscillator 1's shape. Sine and triangle swing smoothly there and back; saw climbs and drops; square jumps between the two ends; random wanders smoothly to a new value each period.",
-    inert: (settings: Settings) =>
-      !["speedBy", "widthBy", "hueBy"].some((key) => settings[key as "speedBy"] === "osc1"),
+    inert: (settings: Settings) => !usesOsc(settings, "osc1"),
   },
   {
     kind: "slider",
@@ -998,8 +1090,7 @@ export const CONTROLS: Control[] = [
     scale: "log",
     format: (v) => (v < 10 ? `${v.toFixed(2)}s` : `${Math.round(v)}s`),
     hint: "Seconds for one cycle of oscillator 1.",
-    inert: (settings: Settings) =>
-      !["speedBy", "widthBy", "hueBy"].some((key) => settings[key as "speedBy"] === "osc1"),
+    inert: (settings: Settings) => !usesOsc(settings, "osc1"),
   },
   {
     kind: "slider",
@@ -1011,9 +1102,7 @@ export const CONTROLS: Control[] = [
     step: 0.05,
     format: (v) => (v === 0 ? "none" : `±${Math.round(v * 100)}%`),
     hint: "How far each voice's period strays from oscillator 1's, so voices drift apart instead of keeping time together. Nothing for the scene voice, which is one.",
-    inert: (settings: Settings) =>
-      !["speedBy", "widthBy", "hueBy"].some((key) => settings[key as "speedBy"] === "osc1") ||
-      settings.osc1Voice === "scene",
+    inert: (settings: Settings) => !usesOsc(settings, "osc1") || settings.osc1Voice === "scene",
   },
   {
     kind: "choice",
@@ -1025,25 +1114,17 @@ export const CONTROLS: Control[] = [
       { value: "root", label: "root" },
       { value: "line", label: "line" },
     ],
-    hint: "What oscillator 1 runs once for, each with a phase of its own. Scene: one for everything, a clock. Root: each root's family. Line: each line; for growth speed, which belongs to a family, the same as root.",
-    inert: (settings: Settings) =>
-      !["speedBy", "widthBy", "hueBy"].some((key) => settings[key as "speedBy"] === "osc1"),
+    hint: "What oscillator 1 runs once for, each with a phase of its own. Scene: one for everything, a clock. Root: each root's family. Line: each line. Growth speed and motion belong to a family, so for them line is the same as root.",
+    inert: (settings: Settings) => !usesOsc(settings, "osc1"),
   },
   {
     kind: "choice",
     key: "osc2Shape",
     label: "osc 2",
     group: "oscillators",
-    options: [
-      { value: "sine", label: "sine" },
-      { value: "triangle", label: "triangle" },
-      { value: "saw", label: "saw" },
-      { value: "square", label: "square" },
-      { value: "random", label: "random" },
-    ],
+    options: /* @__PURE__ */ OSC_SHAPES.map((value) => ({ value, label: value, icon: () => shapeIcon(value) })),
     hint: "Oscillator 2's shape. Sine and triangle swing smoothly there and back; saw climbs and drops; square jumps between the two ends; random wanders smoothly to a new value each period.",
-    inert: (settings: Settings) =>
-      !["speedBy", "widthBy", "hueBy"].some((key) => settings[key as "speedBy"] === "osc2"),
+    inert: (settings: Settings) => !usesOsc(settings, "osc2"),
   },
   {
     kind: "slider",
@@ -1056,8 +1137,7 @@ export const CONTROLS: Control[] = [
     scale: "log",
     format: (v) => (v < 10 ? `${v.toFixed(2)}s` : `${Math.round(v)}s`),
     hint: "Seconds for one cycle of oscillator 2.",
-    inert: (settings: Settings) =>
-      !["speedBy", "widthBy", "hueBy"].some((key) => settings[key as "speedBy"] === "osc2"),
+    inert: (settings: Settings) => !usesOsc(settings, "osc2"),
   },
   {
     kind: "slider",
@@ -1069,9 +1149,7 @@ export const CONTROLS: Control[] = [
     step: 0.05,
     format: (v) => (v === 0 ? "none" : `±${Math.round(v * 100)}%`),
     hint: "How far each voice's period strays from oscillator 2's, so voices drift apart instead of keeping time together. Nothing for the scene voice, which is one.",
-    inert: (settings: Settings) =>
-      !["speedBy", "widthBy", "hueBy"].some((key) => settings[key as "speedBy"] === "osc2") ||
-      settings.osc2Voice === "scene",
+    inert: (settings: Settings) => !usesOsc(settings, "osc2") || settings.osc2Voice === "scene",
   },
   {
     kind: "choice",
@@ -1083,25 +1161,17 @@ export const CONTROLS: Control[] = [
       { value: "root", label: "root" },
       { value: "line", label: "line" },
     ],
-    hint: "What oscillator 2 runs once for, each with a phase of its own. Scene: one for everything, a clock. Root: each root's family. Line: each line; for growth speed, which belongs to a family, the same as root.",
-    inert: (settings: Settings) =>
-      !["speedBy", "widthBy", "hueBy"].some((key) => settings[key as "speedBy"] === "osc2"),
+    hint: "What oscillator 2 runs once for, each with a phase of its own. Scene: one for everything, a clock. Root: each root's family. Line: each line. Growth speed and motion belong to a family, so for them line is the same as root.",
+    inert: (settings: Settings) => !usesOsc(settings, "osc2"),
   },
   {
     kind: "choice",
     key: "osc3Shape",
     label: "osc 3",
     group: "oscillators",
-    options: [
-      { value: "sine", label: "sine" },
-      { value: "triangle", label: "triangle" },
-      { value: "saw", label: "saw" },
-      { value: "square", label: "square" },
-      { value: "random", label: "random" },
-    ],
+    options: /* @__PURE__ */ OSC_SHAPES.map((value) => ({ value, label: value, icon: () => shapeIcon(value) })),
     hint: "Oscillator 3's shape. Sine and triangle swing smoothly there and back; saw climbs and drops; square jumps between the two ends; random wanders smoothly to a new value each period.",
-    inert: (settings: Settings) =>
-      !["speedBy", "widthBy", "hueBy"].some((key) => settings[key as "speedBy"] === "osc3"),
+    inert: (settings: Settings) => !usesOsc(settings, "osc3"),
   },
   {
     kind: "slider",
@@ -1114,8 +1184,7 @@ export const CONTROLS: Control[] = [
     scale: "log",
     format: (v) => (v < 10 ? `${v.toFixed(2)}s` : `${Math.round(v)}s`),
     hint: "Seconds for one cycle of oscillator 3.",
-    inert: (settings: Settings) =>
-      !["speedBy", "widthBy", "hueBy"].some((key) => settings[key as "speedBy"] === "osc3"),
+    inert: (settings: Settings) => !usesOsc(settings, "osc3"),
   },
   {
     kind: "slider",
@@ -1127,9 +1196,7 @@ export const CONTROLS: Control[] = [
     step: 0.05,
     format: (v) => (v === 0 ? "none" : `±${Math.round(v * 100)}%`),
     hint: "How far each voice's period strays from oscillator 3's, so voices drift apart instead of keeping time together. Nothing for the scene voice, which is one.",
-    inert: (settings: Settings) =>
-      !["speedBy", "widthBy", "hueBy"].some((key) => settings[key as "speedBy"] === "osc3") ||
-      settings.osc3Voice === "scene",
+    inert: (settings: Settings) => !usesOsc(settings, "osc3") || settings.osc3Voice === "scene",
   },
   {
     kind: "choice",
@@ -1141,9 +1208,8 @@ export const CONTROLS: Control[] = [
       { value: "root", label: "root" },
       { value: "line", label: "line" },
     ],
-    hint: "What oscillator 3 runs once for, each with a phase of its own. Scene: one for everything, a clock. Root: each root's family. Line: each line; for growth speed, which belongs to a family, the same as root.",
-    inert: (settings: Settings) =>
-      !["speedBy", "widthBy", "hueBy"].some((key) => settings[key as "speedBy"] === "osc3"),
+    hint: "What oscillator 3 runs once for, each with a phase of its own. Scene: one for everything, a clock. Root: each root's family. Line: each line. Growth speed and motion belong to a family, so for them line is the same as root.",
+    inert: (settings: Settings) => !usesOsc(settings, "osc3"),
   },
   /* @__PURE__ */ timescaleControl(),
 ]
@@ -1219,6 +1285,10 @@ export const DEFAULT_SETTINGS: Settings = {
   widthWhen: "birth",
   hueBy: "slider",
   hueWhen: "birth",
+  groundSwingBy: "slider",
+  lineSwingBy: "slider",
+  mirrorWearBy: "slider",
+  motionBy: "slider",
   seed: 1,
   timescale: 1,
 }
@@ -1314,6 +1384,10 @@ export function normalizeSettings(patch: Partial<Settings>, base: Settings = DEF
     widthWhen: oneOf(WHENS, merged.widthWhen, base.widthWhen),
     hueBy: oneOf(SOURCES, merged.hueBy, base.hueBy),
     hueWhen: oneOf(WHENS, merged.hueWhen, base.hueWhen),
+    groundSwingBy: oneOf(SOURCES, merged.groundSwingBy, base.groundSwingBy),
+    lineSwingBy: oneOf(SOURCES, merged.lineSwingBy, base.lineSwingBy),
+    mirrorWearBy: oneOf(SOURCES, merged.mirrorWearBy, base.mirrorWearBy),
+    motionBy: oneOf(SOURCES, merged.motionBy, base.motionBy),
   }
 
   for (const [key, bound] of Object.entries(BOUNDS) as [NumericKey, { min: number; max: number }][]) {
@@ -1448,6 +1522,10 @@ export const REGISTRY: readonly Slot[] = [
   { key: "widthWhen", kind: "enum", options: ["live", "birth"] },
   { key: "hueBy", kind: "enum", options: ["slider", "osc1", "osc2", "osc3"] },
   { key: "hueWhen", kind: "enum", options: ["live", "birth"] },
+  { key: "groundSwingBy", kind: "enum", options: ["slider", "osc1", "osc2", "osc3"] },
+  { key: "lineSwingBy", kind: "enum", options: ["slider", "osc1", "osc2", "osc3"] },
+  { key: "mirrorWearBy", kind: "enum", options: ["slider", "osc1", "osc2", "osc3"] },
+  { key: "motionBy", kind: "enum", options: ["slider", "osc1", "osc2", "osc3"] },
 ]
 
 export const { settingsToQuery, urlForSettings, settingsFromQuery, namesASetting } = packedAddress<Settings>({
