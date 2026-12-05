@@ -509,6 +509,21 @@ function button(label: string, className = ""): HTMLButtonElement {
   return element
 }
 
+/**
+ * A choice's or a set's button: its label, or its icon in place of the label.
+ * The shape is then the label, so the name reaches a screen reader as
+ * `aria-label` and a pointer as `title`, since the row's own title shows only
+ * the hint.
+ */
+function optionButton(option: { label: string; icon?: () => Node }): HTMLButtonElement {
+  if (!option.icon) return button(option.label, "mode")
+  const element = button("", "mode glyph")
+  element.append(option.icon())
+  element.setAttribute("aria-label", option.label)
+  element.title = option.label
+  return element
+}
+
 export function createControls<S extends object>(options: Options<S>): Controls<S> {
   const {
     root,
@@ -900,13 +915,7 @@ export function createControls<S extends object>(options: Options<S>): Controls<
       const byValue = new Map<string, HTMLButtonElement>()
 
       for (const option of control.options) {
-        const element = button(option.icon ? "" : option.label, option.icon ? "mode glyph" : "mode")
-        if (option.icon) {
-          element.append(option.icon())
-          // The shape is the label, so the name has to reach a screen reader
-          // some other way.
-          element.setAttribute("aria-label", option.label)
-        }
+        const element = optionButton(option)
         element.addEventListener("click", () => {
           const held = new Set(chosenOf(control.key))
           if (held.has(option.value)) held.delete(option.value)
@@ -967,11 +976,7 @@ export function createControls<S extends object>(options: Options<S>): Controls<
       if (control.kind === "choice") {
         const byValue = new Map<string, HTMLButtonElement>()
         for (const option of control.options) {
-          const element = button(option.icon ? "" : option.label, option.icon ? "mode glyph" : "mode")
-          if (option.icon) {
-            element.append(option.icon())
-            element.setAttribute("aria-label", option.label)
-          }
+          const element = optionButton(option)
           element.addEventListener("click", () =>
             apply(normalize({ ...current, [control.key]: option.value }, control.key)),
           )

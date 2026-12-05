@@ -39,7 +39,14 @@ import { context2d, fitCanvas } from "@/experiments/simulation/canvas"
 import { steadyLoop } from "@/experiments/simulation/loop"
 import { hashSeed, makeRng, type Rng } from "@/experiments/random"
 import { between, oscValue, shortestPeriod, type Osc } from "@/experiments/kaleidoscope/oscillator"
-import { CLOCK_RATE, HOLD_FOREVER, needsRegrow, type Settings } from "@/experiments/kaleidoscope/settings"
+import {
+  CLOCK_RATE,
+  HOLD_FOREVER,
+  needsRegrow,
+  perOf,
+  type Route,
+  type Settings,
+} from "@/experiments/kaleidoscope/settings"
 
 /** One growth step, in seconds of scene. */
 export const TICK = 1 / 60
@@ -1466,7 +1473,7 @@ export function createGrowth(initial: Settings, selfOnly = false) {
    * Read now, or at the family's birth.
    */
   function rateOf(family: Family) {
-    const osc = oscOf(settings, settings.speedBy)
+    const osc = oscOf(settings, "speedBy")
     if (!osc) return 1
     const key = osc.voice === "scene" ? 0 : hashSeed(settings.seed, family.slot, family.births, 0x5bd)
     const v = oscValue(osc, key, settings.speedWhen === "birth" ? family.at : now)
@@ -1636,14 +1643,17 @@ function groundOf(settings: Settings): Settings {
  * more families than there are roots, so none wraps round past the sweep.
  */
 /** The oscillator a control follows, or null when it follows its slider. */
-export function oscOf(settings: Settings, source: Settings["speedBy"]): Osc | null {
+export function oscOf(settings: Settings, route: Route): Osc | null {
+  const source = settings[route]
   if (source === "slider") return null
   const n = source === "osc1" ? 1 : source === "osc2" ? 2 : 3
   return {
     shape: settings[`osc${n}Shape`],
     period: settings[`osc${n}Period`],
     spread: settings[`osc${n}Spread`],
-    voice: settings[`osc${n}Voice`],
+    // How many copies is the control's to say, not the oscillator's: one
+    // oscillator can run per line for one control and per root for another.
+    voice: settings[perOf(route)],
   }
 }
 
@@ -1921,14 +1931,14 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     period: settings.lineSwingPeriod,
     chance: settings.lineSwingChance,
     gate: settings.lineGate,
-    osc: oscOf(settings, settings.lineSwingBy),
+    osc: oscOf(settings, "lineSwingBy"),
   })
   const groundRule = (): SwingRule => ({
     depth: settings.groundSwing,
     period: settings.groundSwingPeriod,
     chance: settings.groundSwingChance,
     gate: settings.groundGate,
-    osc: oscOf(settings, settings.groundSwingBy),
+    osc: oscOf(settings, "groundSwingBy"),
   })
   /**
    * A family's oscillator, one per birth: every line in a family shares it,
@@ -1943,7 +1953,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
   function shadeAt(of: Growth, line: Line, painted: boolean) {
     const { colourBy } = settings
     if (painted && paintsBlack(line)) return BLACK
-    const hueOsc = oscOf(settings, settings.hueBy)
+    const hueOsc = oscOf(settings, "hueBy")
     if (hueOsc && settings.tint > 0)
       // Cut to the sweep's shades, so lines still share a few colours and a frame a few fills.
       return Math.round(lineValue(hueOsc, of.seed(), line, settings.hueWhen, of.now()) * SHADES) / SHADES
@@ -2037,7 +2047,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     const { seed, speed } = groundOf(settings)
     const deepest = settings.mirrorGap / 2 / R
     const period = settings.mirrorWear
-    const osc = oscOf(settings, settings.mirrorWearBy)
+    const osc = oscOf(settings, "mirrorWearBy")
     return {
       short: (line, _cut, body) => {
         if (!isOldMirror(line.family)) return 0
@@ -2355,7 +2365,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     const seam = 1 / R
     const rule = groundRule()
     const groundSeed = groundOf(settings).seed
-    const hueOsc = settings.tint > 0 ? oscOf(settings, settings.hueBy) : null
+    const hueOsc = settings.tint > 0 ? oscOf(settings, "hueBy") : null
     const now = ground.now()
     // Its place on the sweep: chosen at its birth, or by the hue oscillator in place of colour by.
     const strokeShade = (stroke: Stroke) => {
@@ -2409,7 +2419,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
   /** A line's half-width in scene units, spaced evenly in ratio, not in pixels, between the ends. */
   const lineHalf = (R: number, of: Growth) => {
     const ratio = settings.widest / settings.width
-    const osc = oscOf(settings, settings.widthBy)
+    const osc = oscOf(settings, "widthBy")
     const seed = of.seed()
     const now = of.now()
     // Without an oscillator a line takes one of `WIDTHS` widths by chance; with one, where the oscillator is.
@@ -2435,7 +2445,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     const sweepPhase = rng()
     const { x, y, wall } = family.root
     const way = settings.slideWay
-    const osc = oscOf(settings, settings.motionBy)
+    const osc = oscOf(settings, "motionBy")
     // Under an oscillator, each of slide and sweep on a key of its own, so they keep apart.
     const key = osc && osc.voice !== "scene" ? familyKey(seed, family.slot, family.births) : 0
     const slideAt = osc ? oscValue(osc, key, t) : 0

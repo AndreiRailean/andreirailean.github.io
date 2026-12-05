@@ -156,26 +156,20 @@ export type Settings = {
   osc1Shape: OscShape
   /** Oscillator 1's seconds for one cycle. */
   osc1Period: number
-  /** How far each voice's period strays from oscillator 1's, as a share of it. */
+  /** How far each copy's period strays from oscillator 1's, as a share of it. */
   osc1Spread: number
-  /** What oscillator 1 runs once for: the whole scene, each root's family, or each line. */
-  osc1Voice: OscVoice
   /** Oscillator 2's shape. */
   osc2Shape: OscShape
   /** Oscillator 2's seconds for one cycle. */
   osc2Period: number
-  /** How far each voice's period strays from oscillator 2's, as a share of it. */
+  /** How far each copy's period strays from oscillator 2's, as a share of it. */
   osc2Spread: number
-  /** What oscillator 2 runs once for: the whole scene, each root's family, or each line. */
-  osc2Voice: OscVoice
   /** Oscillator 3's shape. */
   osc3Shape: OscShape
   /** Oscillator 3's seconds for one cycle. */
   osc3Period: number
-  /** How far each voice's period strays from oscillator 3's, as a share of it. */
+  /** How far each copy's period strays from oscillator 3's, as a share of it. */
   osc3Spread: number
-  /** What oscillator 3 runs once for: the whole scene, each root's family, or each line. */
-  osc3Voice: OscVoice
   /** What growth speed follows: its slider, or an oscillator between the slider and `speedTo`. */
   speedBy: Source
   /** The other end of growth speed's oscillation. */
@@ -195,6 +189,20 @@ export type Settings = {
   mirrorWearBy: Source
   /** What a moving family's slide and sweep follow: `motionPeriod`, or an oscillator. */
   motionBy: Source
+  /** How many copies of its oscillator `speedBy` runs: one for the scene, one per root's family, or one per line. */
+  speedPer: OscVoice
+  /** How many copies of its oscillator `widthBy` runs: one for the scene, one per root's family, or one per line. */
+  widthPer: OscVoice
+  /** How many copies of its oscillator `hueBy` runs: one for the scene, one per root's family, or one per line. */
+  huePer: OscVoice
+  /** How many copies of its oscillator `groundSwingBy` runs: one for the scene, one per root's family, or one per line. */
+  groundSwingPer: OscVoice
+  /** How many copies of its oscillator `lineSwingBy` runs: one for the scene, one per root's family, or one per line. */
+  lineSwingPer: OscVoice
+  /** How many copies of its oscillator `mirrorWearBy` runs: one for the scene, one per root's family, or one per line. */
+  mirrorWearPer: OscVoice
+  /** How many copies of its oscillator `motionBy` runs: one for the scene, one per root's family, or one per line. */
+  motionPer: OscVoice
   seed: number
   /** The speed control's value: a multiple of `CLOCK_RATE`. The kit's — `kit/speed.ts`. */
   timescale: number
@@ -213,6 +221,15 @@ export const ROUTES = [
 
 /** Whether anything in the scene follows oscillator `osc`. */
 export const usesOsc = (settings: Settings, osc: Source) => ROUTES.some((key) => settings[key] === osc)
+
+export type Route = (typeof ROUTES)[number]
+
+/** The setting saying how many copies of its oscillator a route runs. */
+export const perOf = (route: Route) => route.replace(/By$/, "Per") as `${string}Per` & keyof Settings
+
+/** Whether anything runs more than one copy of oscillator `osc`, so its copies can drift apart. */
+const copiesOf = (settings: Settings, osc: Source) =>
+  ROUTES.some((key) => settings[key] === osc && settings[perOf(key)] !== "scene")
 
 /** A source dropdown's options, the first naming what the control follows without an oscillator. */
 const sourceOptions = (own: string) => [
@@ -265,9 +282,6 @@ type EnumKey =
   | "osc1Shape"
   | "osc2Shape"
   | "osc3Shape"
-  | "osc1Voice"
-  | "osc2Voice"
-  | "osc3Voice"
   | "speedBy"
   | "speedWhen"
   | "widthBy"
@@ -278,6 +292,13 @@ type EnumKey =
   | "lineSwingBy"
   | "mirrorWearBy"
   | "motionBy"
+  | "speedPer"
+  | "widthPer"
+  | "huePer"
+  | "groundSwingPer"
+  | "lineSwingPer"
+  | "mirrorWearPer"
+  | "motionPer"
 export type NumericKey = Exclude<keyof Settings, EnumKey>
 
 export type Control = KitControl<string & keyof Settings>
@@ -582,6 +603,18 @@ export const CONTROLS: Control[] = [
     hint: "Whether growth speed is the slider's, or follows an oscillator between the slider and growth to. Each root's family grows, holds and undraws at its own speed, so families fall out of step.",
   },
   {
+    kind: "choice",
+    key: "speedPer",
+    label: "growth per",
+    group: "growth",
+    options: [
+      { value: "scene", label: "scene" },
+      { value: "root", label: "root" },
+    ],
+    hint: "How many copies of the oscillator this runs, each starting at its own point in the cycle: one for the whole scene, so every family moves in step like a clock; or one per root, so each family has its own. A family grows and moves as one, so there is no per line here.",
+    inert: (settings: Settings) => settings.speedBy === "slider",
+  },
+  {
     kind: "slider",
     key: "speedTo",
     label: "growth to",
@@ -649,6 +682,19 @@ export const CONTROLS: Control[] = [
     select: true,
     options: /* @__PURE__ */ sourceOptions("chance"),
     hint: "What picks each line's width within the band: chance, as before, or an oscillator, low at the thin end and high at the thick.",
+  },
+  {
+    kind: "choice",
+    key: "widthPer",
+    label: "width per",
+    group: "look",
+    options: [
+      { value: "scene", label: "scene" },
+      { value: "root", label: "root" },
+      { value: "line", label: "line" },
+    ],
+    hint: "How many copies of the oscillator this runs, each starting at its own point in the cycle: one for the whole scene, so everything moves together like a clock; one per root, so each root's family has its own; or one per line, so every line has its own.",
+    inert: (settings: Settings) => settings.widthBy === "slider",
   },
   {
     kind: "choice",
@@ -720,6 +766,19 @@ export const CONTROLS: Control[] = [
   },
   {
     kind: "choice",
+    key: "huePer",
+    label: "hue per",
+    group: "look",
+    options: [
+      { value: "scene", label: "scene" },
+      { value: "root", label: "root" },
+      { value: "line", label: "line" },
+    ],
+    hint: "How many copies of the oscillator this runs, each starting at its own point in the cycle: one for the whole scene, so everything moves together like a clock; one per root, so each root's family has its own; or one per line, so every line has its own.",
+    inert: (settings: Settings) => settings.hueBy === "slider" || settings.tint === 0,
+  },
+  {
+    kind: "choice",
     key: "hueWhen",
     label: "hue read",
     group: "look",
@@ -762,8 +821,21 @@ export const CONTROLS: Control[] = [
     group: "look",
     select: true,
     options: /* @__PURE__ */ sourceOptions("own period"),
-    hint: "What the lines' swing follows: its own period, below, or an oscillator, with the oscillator's shape, period and voice. The oscillator at its low is full colour, at its high as dark as swing goes. Read as a line grows, so it keeps the oscillation along its length.",
+    hint: "What the lines' swing follows: its own period, below, or an oscillator, with the oscillator's shape and period. The oscillator at its low is full colour, at its high as dark as swing goes. Read as a line grows, so it keeps the oscillation along its length.",
     inert: (settings: Settings) => settings.lineSwing === 0,
+  },
+  {
+    kind: "choice",
+    key: "lineSwingPer",
+    label: "swing per",
+    group: "look",
+    options: [
+      { value: "scene", label: "scene" },
+      { value: "root", label: "root" },
+      { value: "line", label: "line" },
+    ],
+    hint: "How many copies of the oscillator this runs, each starting at its own point in the cycle: one for the whole scene, so everything moves together like a clock; one per root, so each root's family has its own; or one per line, so every line has its own.",
+    inert: (settings: Settings) => settings.lineSwingBy === "slider" || settings.lineSwing === 0,
   },
   {
     kind: "slider",
@@ -893,8 +965,22 @@ export const CONTROLS: Control[] = [
     group: "ground",
     select: true,
     options: /* @__PURE__ */ sourceOptions("own period"),
-    hint: "What the ground's swing follows: its own period, below, or an oscillator, with the oscillator's shape, period and voice. The oscillator at its low is the ground tone, at its high as dark as ground swing goes. Read as each growth paints, so it keeps the oscillation along its length.",
+    hint: "What the ground's swing follows: its own period, below, or an oscillator, with the oscillator's shape and period. The oscillator at its low is the ground tone, at its high as dark as ground swing goes. Read as each growth paints, so it keeps the oscillation along its length.",
     inert: (settings: Settings) => settings.ground === 0 || settings.groundSwing === 0,
+  },
+  {
+    kind: "choice",
+    key: "groundSwingPer",
+    label: "ground swing per",
+    group: "ground",
+    options: [
+      { value: "scene", label: "scene" },
+      { value: "root", label: "root" },
+      { value: "line", label: "line" },
+    ],
+    hint: "How many copies of the oscillator this runs, each starting at its own point in the cycle: one for the whole scene, so everything moves together like a clock; one per root, so each root's family has its own; or one per line, so every line has its own.",
+    inert: (settings: Settings) =>
+      settings.groundSwingBy === "slider" || settings.ground === 0 || settings.groundSwing === 0,
   },
   {
     kind: "slider",
@@ -966,9 +1052,22 @@ export const CONTROLS: Control[] = [
     group: "ground",
     select: true,
     options: /* @__PURE__ */ sourceOptions("mirror wear"),
-    hint: "What opens and seals old mirrors' threads: mirror wear's own period, below, or an oscillator, with its shape, period and voice. The oscillator at its low is sealed, at its high open as wide as mirror gap.",
+    hint: "What opens and seals old mirrors' threads: mirror wear's own period, below, or an oscillator, with its shape and period. The oscillator at its low is sealed, at its high open as wide as mirror gap.",
     inert: (settings: Settings) =>
       settings.ground === 0 || settings.groundForm === "straight" || settings.oldMirrors === 0,
+  },
+  {
+    kind: "choice",
+    key: "mirrorWearPer",
+    label: "wear per",
+    group: "ground",
+    options: [
+      { value: "scene", label: "scene" },
+      { value: "root", label: "root" },
+      { value: "line", label: "line" },
+    ],
+    hint: "How many copies of the oscillator this runs, each starting at its own point in the cycle: one for the whole scene, so everything moves together like a clock; one per root, so each root's family has its own; or one per line, so every line has its own.",
+    inert: (settings: Settings) => settings.mirrorWearBy === "slider",
   },
   {
     kind: "slider",
@@ -1041,8 +1140,21 @@ export const CONTROLS: Control[] = [
     group: "motion",
     select: true,
     options: /* @__PURE__ */ sourceOptions("own period"),
-    hint: "What a moving family's slide and sweep follow: motion period, below, or an oscillator, with its shape, period and voice. Slide and sweep each take it on a phase of their own. The oscillator's low and high are either end of the slide and the sweep; slide way out or in slides from the root one way, so a saw slides out and jumps back.",
+    hint: "What a moving family's slide and sweep follow: motion period, below, or an oscillator, with its shape and period. Slide and sweep each take it on a phase of their own. The oscillator's low and high are either end of the slide and the sweep; slide way out or in slides from the root one way, so a saw slides out and jumps back.",
     inert: (settings: Settings) => settings.moving === 0 || (settings.slide === 0 && settings.sweep === 0),
+  },
+  {
+    kind: "choice",
+    key: "motionPer",
+    label: "motion per",
+    group: "motion",
+    options: [
+      { value: "scene", label: "scene" },
+      { value: "root", label: "root" },
+    ],
+    hint: "How many copies of the oscillator this runs, each starting at its own point in the cycle: one for the whole scene, so every family moves in step like a clock; or one per root, so each family has its own. A family grows and moves as one, so there is no per line here.",
+    inert: (settings: Settings) =>
+      settings.motionBy === "slider" || settings.moving === 0 || (settings.slide === 0 && settings.sweep === 0),
   },
   {
     kind: "slider",
@@ -1101,21 +1213,8 @@ export const CONTROLS: Control[] = [
     max: 0.9,
     step: 0.05,
     format: (v) => (v === 0 ? "none" : `±${Math.round(v * 100)}%`),
-    hint: "How far each voice's period strays from oscillator 1's, so voices drift apart instead of keeping time together. Nothing for the scene voice, which is one.",
-    inert: (settings: Settings) => !usesOsc(settings, "osc1") || settings.osc1Voice === "scene",
-  },
-  {
-    kind: "choice",
-    key: "osc1Voice",
-    label: "per",
-    group: "osc 1",
-    options: [
-      { value: "scene", label: "scene" },
-      { value: "root", label: "root" },
-      { value: "line", label: "line" },
-    ],
-    hint: "What oscillator 1 runs once for, each with a phase of its own. Scene: one for everything, a clock. Root: each root's family. Line: each line. Growth speed and motion belong to a family, so for them line is the same as root.",
-    inert: (settings: Settings) => !usesOsc(settings, "osc1"),
+    hint: "A control using this oscillator per root or per line runs a copy of it for each, every copy starting at its own point in the cycle. Spread lets each copy's period stray from this one by up to this much as well, so the copies drift apart instead of keeping time. Nothing while every control using it runs it once for the scene.",
+    inert: (settings: Settings) => !copiesOf(settings, "osc1"),
   },
   {
     kind: "choice",
@@ -1148,21 +1247,8 @@ export const CONTROLS: Control[] = [
     max: 0.9,
     step: 0.05,
     format: (v) => (v === 0 ? "none" : `±${Math.round(v * 100)}%`),
-    hint: "How far each voice's period strays from oscillator 2's, so voices drift apart instead of keeping time together. Nothing for the scene voice, which is one.",
-    inert: (settings: Settings) => !usesOsc(settings, "osc2") || settings.osc2Voice === "scene",
-  },
-  {
-    kind: "choice",
-    key: "osc2Voice",
-    label: "per",
-    group: "osc 2",
-    options: [
-      { value: "scene", label: "scene" },
-      { value: "root", label: "root" },
-      { value: "line", label: "line" },
-    ],
-    hint: "What oscillator 2 runs once for, each with a phase of its own. Scene: one for everything, a clock. Root: each root's family. Line: each line. Growth speed and motion belong to a family, so for them line is the same as root.",
-    inert: (settings: Settings) => !usesOsc(settings, "osc2"),
+    hint: "A control using this oscillator per root or per line runs a copy of it for each, every copy starting at its own point in the cycle. Spread lets each copy's period stray from this one by up to this much as well, so the copies drift apart instead of keeping time. Nothing while every control using it runs it once for the scene.",
+    inert: (settings: Settings) => !copiesOf(settings, "osc2"),
   },
   {
     kind: "choice",
@@ -1195,21 +1281,8 @@ export const CONTROLS: Control[] = [
     max: 0.9,
     step: 0.05,
     format: (v) => (v === 0 ? "none" : `±${Math.round(v * 100)}%`),
-    hint: "How far each voice's period strays from oscillator 3's, so voices drift apart instead of keeping time together. Nothing for the scene voice, which is one.",
-    inert: (settings: Settings) => !usesOsc(settings, "osc3") || settings.osc3Voice === "scene",
-  },
-  {
-    kind: "choice",
-    key: "osc3Voice",
-    label: "per",
-    group: "osc 3",
-    options: [
-      { value: "scene", label: "scene" },
-      { value: "root", label: "root" },
-      { value: "line", label: "line" },
-    ],
-    hint: "What oscillator 3 runs once for, each with a phase of its own. Scene: one for everything, a clock. Root: each root's family. Line: each line. Growth speed and motion belong to a family, so for them line is the same as root.",
-    inert: (settings: Settings) => !usesOsc(settings, "osc3"),
+    hint: "A control using this oscillator per root or per line runs a copy of it for each, every copy starting at its own point in the cycle. Spread lets each copy's period stray from this one by up to this much as well, so the copies drift apart instead of keeping time. Nothing while every control using it runs it once for the scene.",
+    inert: (settings: Settings) => !copiesOf(settings, "osc3"),
   },
   /* @__PURE__ */ timescaleControl(),
 ]
@@ -1269,15 +1342,12 @@ export const DEFAULT_SETTINGS: Settings = {
   osc1Shape: "sine",
   osc1Period: 8,
   osc1Spread: 0.5,
-  osc1Voice: "root",
   osc2Shape: "triangle",
   osc2Period: 3,
   osc2Spread: 0.3,
-  osc2Voice: "line",
   osc3Shape: "random",
   osc3Period: 5,
   osc3Spread: 0.5,
-  osc3Voice: "line",
   speedBy: "slider",
   speedTo: 20,
   speedWhen: "birth",
@@ -1289,6 +1359,13 @@ export const DEFAULT_SETTINGS: Settings = {
   lineSwingBy: "slider",
   mirrorWearBy: "slider",
   motionBy: "slider",
+  speedPer: "root",
+  widthPer: "root",
+  huePer: "root",
+  groundSwingPer: "root",
+  lineSwingPer: "root",
+  mirrorWearPer: "root",
+  motionPer: "root",
   seed: 1,
   timescale: 1,
 }
@@ -1373,11 +1450,8 @@ export function normalizeSettings(patch: Partial<Settings>, base: Settings = DEF
     groundForm: oneOf(GROUND_FORMS, merged.groundForm, base.groundForm),
     slideWay: oneOf(SLIDE_WAYS, merged.slideWay, base.slideWay),
     osc1Shape: oneOf(OSC_SHAPES, merged.osc1Shape, base.osc1Shape),
-    osc1Voice: oneOf(OSC_VOICES, merged.osc1Voice, base.osc1Voice),
     osc2Shape: oneOf(OSC_SHAPES, merged.osc2Shape, base.osc2Shape),
-    osc2Voice: oneOf(OSC_VOICES, merged.osc2Voice, base.osc2Voice),
     osc3Shape: oneOf(OSC_SHAPES, merged.osc3Shape, base.osc3Shape),
-    osc3Voice: oneOf(OSC_VOICES, merged.osc3Voice, base.osc3Voice),
     speedBy: oneOf(SOURCES, merged.speedBy, base.speedBy),
     speedWhen: oneOf(WHENS, merged.speedWhen, base.speedWhen),
     widthBy: oneOf(SOURCES, merged.widthBy, base.widthBy),
@@ -1389,6 +1463,18 @@ export function normalizeSettings(patch: Partial<Settings>, base: Settings = DEF
     mirrorWearBy: oneOf(SOURCES, merged.mirrorWearBy, base.mirrorWearBy),
     motionBy: oneOf(SOURCES, merged.motionBy, base.motionBy),
   }
+  for (const route of ROUTES) {
+    const key = perOf(route)
+    // An address from before "per" moved to the controls carries it on the
+    // oscillator instead: a route on that oscillator takes it from there.
+    const source = settings[route]
+    const old = source === "slider" ? undefined : (patch as Record<string, unknown>)[`${source}Voice`]
+    const wanted = key in patch ? merged[key] : (old ?? merged[key])
+    const voice = oneOf(OSC_VOICES, wanted as OscVoice, base[key])
+    // A family grows and moves as one, so growth and motion have no copy per line.
+    settings[key] = (route === "speedBy" || route === "motionBy") && voice === "line" ? "root" : voice
+  }
+  for (const n of [1, 2, 3]) delete (settings as Record<string, unknown>)[`osc${n}Voice`]
 
   for (const [key, bound] of Object.entries(BOUNDS) as [NumericKey, { min: number; max: number }][]) {
     const value = Number(settings[key])
@@ -1506,15 +1592,15 @@ export const REGISTRY: readonly Slot[] = [
   { key: "osc1Shape", kind: "enum", options: ["sine", "triangle", "saw", "square", "random"] },
   { key: "osc1Period", kind: "num", grid: 0.05, origin: 0.25, bits: 11 },
   { key: "osc1Spread", kind: "num", grid: 0.05, origin: 0, bits: 5 },
-  { key: "osc1Voice", kind: "enum", options: ["scene", "root", "line"] },
+  { key: "osc1Voice", kind: "enum", options: ["scene", "root", "line"], retired: true },
   { key: "osc2Shape", kind: "enum", options: ["sine", "triangle", "saw", "square", "random"] },
   { key: "osc2Period", kind: "num", grid: 0.05, origin: 0.25, bits: 11 },
   { key: "osc2Spread", kind: "num", grid: 0.05, origin: 0, bits: 5 },
-  { key: "osc2Voice", kind: "enum", options: ["scene", "root", "line"] },
+  { key: "osc2Voice", kind: "enum", options: ["scene", "root", "line"], retired: true },
   { key: "osc3Shape", kind: "enum", options: ["sine", "triangle", "saw", "square", "random"] },
   { key: "osc3Period", kind: "num", grid: 0.05, origin: 0.25, bits: 11 },
   { key: "osc3Spread", kind: "num", grid: 0.05, origin: 0, bits: 5 },
-  { key: "osc3Voice", kind: "enum", options: ["scene", "root", "line"] },
+  { key: "osc3Voice", kind: "enum", options: ["scene", "root", "line"], retired: true },
   { key: "speedBy", kind: "enum", options: ["slider", "osc1", "osc2", "osc3"] },
   { key: "speedTo", kind: "num", grid: 0.1, origin: 0.5, bits: 9 },
   { key: "speedWhen", kind: "enum", options: ["live", "birth"] },
@@ -1526,6 +1612,13 @@ export const REGISTRY: readonly Slot[] = [
   { key: "lineSwingBy", kind: "enum", options: ["slider", "osc1", "osc2", "osc3"] },
   { key: "mirrorWearBy", kind: "enum", options: ["slider", "osc1", "osc2", "osc3"] },
   { key: "motionBy", kind: "enum", options: ["slider", "osc1", "osc2", "osc3"] },
+  { key: "speedPer", kind: "enum", options: ["scene", "root", "line"] },
+  { key: "widthPer", kind: "enum", options: ["scene", "root", "line"] },
+  { key: "huePer", kind: "enum", options: ["scene", "root", "line"] },
+  { key: "groundSwingPer", kind: "enum", options: ["scene", "root", "line"] },
+  { key: "lineSwingPer", kind: "enum", options: ["scene", "root", "line"] },
+  { key: "mirrorWearPer", kind: "enum", options: ["scene", "root", "line"] },
+  { key: "motionPer", kind: "enum", options: ["scene", "root", "line"] },
 ]
 
 export const { settingsToQuery, urlForSettings, settingsFromQuery, namesASetting } = packedAddress<Settings>({

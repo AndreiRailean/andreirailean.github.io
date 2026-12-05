@@ -539,6 +539,13 @@ exports[`kaleidoscope > has not edited a slot in place 1`] = `
   "lineSwingBy enum slider|osc1|osc2|osc3",
   "mirrorWearBy enum slider|osc1|osc2|osc3",
   "motionBy enum slider|osc1|osc2|osc3",
+  "speedPer enum scene|root|line",
+  "widthPer enum scene|root|line",
+  "huePer enum scene|root|line",
+  "groundSwingPer enum scene|root|line",
+  "lineSwingPer enum scene|root|line",
+  "mirrorWearPer enum scene|root|line",
+  "motionPer enum scene|root|line",
 ]
 `;
 
@@ -546,6 +553,9 @@ exports[`kaleidoscope > retires a slot by appending to the retired list, never b
 [
   "4 roots",
   "13 hold",
+  "58 osc1Voice",
+  "62 osc2Voice",
+  "66 osc3Voice",
 ]
 `;
 

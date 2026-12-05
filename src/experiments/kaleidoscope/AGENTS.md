@@ -267,8 +267,17 @@ the piece is still being found.
   (60.05 Hz) to 0 and 0 drawn at `now + owed`.
 - **Oscillators are a source a control can follow** (`oscillator.ts`, pure,
   importing nothing of the piece so it can be lifted out, #363). Three in
-  the panel, each a shape, period, spread and voice (scene, root or line);
-  growth speed, the width band and the hue sweep can each follow one in
+  the panel, each a shape, period and spread, in a box of its own. **How
+  many copies run (per scene, root or line) belongs to the control using
+  it**, `<route>Per` beside each `<route>By`, so one oscillator can run per
+  line for the hue and per root for growth; `oscOf(settings, route)` puts
+  it into the `Osc` it hands out. Growth and motion offer no per line, since
+  a family grows and moves as one, and normalize turns line into root there.
+  Addresses written while it sat on the oscillator keep it: `osc<n>Voice`
+  is retired and still decoded, and normalize hands it to each route on that
+  oscillator that the address doesn't give its own per.
+  Growth speed,
+  the width band and the hue sweep can each follow one in
   place of their slider, read live or at the moment a line or family was
   born. Growth speed becomes **a rate per family**, scaling that family's
   whole clock (growing, holding, undrawing), so time is still distance
@@ -306,8 +315,8 @@ the piece is still being found.
   **period, not the oscillator**: `rampOf` lays sixteen stops a swing, so a
   0.5 s period makes up to 64 stops a line. The own period at 0.5 s costs the
   same; the oscillator at the own 6 s period costs nothing. In the address, the
-  three oscillators and their routes are 89 of 412 bits, 85 characters against
-  65 without them.
+  three oscillators and their routes are 97 of 420 bits with each route's per, 88 characters against
+  66 without them.
 
   **A canvas in the panel is a canvas**: the piece's own `canvas` rule
   (fixed, full-screen) took the shape icons too and stretched them across

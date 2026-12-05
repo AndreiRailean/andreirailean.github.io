@@ -311,6 +311,8 @@ test("a choice as a dropdown or as icons", async ({ page }) => {
     .getByRole("button", { name: "rise" })
   await expect(rise.locator("canvas[data-wave='rise']"), "the icon is not drawn").toHaveCount(1)
   await expect(rise, "an icon button also prints its label").toHaveText("")
+  // Hovering shows the row's hint everywhere else, so the icon has to name itself.
+  await expect(rise, "hovering an icon does not name it").toHaveAttribute("title", "rise")
   // The page's own bare `canvas` rule (fixed, full-screen) must not reach the icon.
   const [icon, box] = [await rise.locator("canvas").boundingBox(), await rise.boundingBox()]
   expect(
