@@ -1604,6 +1604,21 @@ function groundOf(settings: Settings): Settings {
 }
 
 /**
+ * What a shade is divided by to place it along the sweep, 0 to 1. By depth
+ * the scale runs to `life`: a line ended by its life is drawn at that depth,
+ * one past the last it grew at. By family the moving layer shares the lines'
+ * scale, moving family n coloured as root n, and widens it only when it has
+ * more families than there are roots, so none wraps round past the sweep.
+ */
+export function shadeScale(settings: Settings, movingLayer: boolean) {
+  return settings.colourBy === "depth"
+    ? Math.max(1, settings.life)
+    : settings.colourBy === "family"
+      ? Math.max(1, settings.roots, movingLayer ? settings.moving : 0)
+      : SHADES
+}
+
+/**
  * A tone oscillator's draws for one family of lines or one straight ground
  * line: the odds it swings at all, and where its swing and its gate start.
  * Drawn once per birth on a stream of its own, so swinging moves no line.
@@ -1821,12 +1836,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     groundR = want
   }
 
-  const shadeOf = (shade: number) =>
-    settings.colourBy === "depth"
-      ? shade / Math.max(1, settings.life - 1)
-      : settings.colourBy === "family"
-        ? shade / Math.max(1, settings.roots)
-        : shade / SHADES
+  const shadeOf = (of: Growth, shade: number) => shade / shadeScale(settings, of === moving)
   /** The look of the ground's black paint, apart from every colour along the sweep. */
   const BLACK = -1
   /**
@@ -1872,6 +1882,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     if (painted && paintsBlack(line)) return BLACK
     if (!(settings.tint > 0 && colourBy !== "copy")) return 0
     return shadeOf(
+      of,
       colourBy === "depth"
         ? line.depth
         : colourBy === "family"
