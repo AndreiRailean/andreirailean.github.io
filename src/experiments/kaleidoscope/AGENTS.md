@@ -265,3 +265,18 @@ the piece is still being found.
   it as a stutter, which Andrei saw on the dome. Over a simulated minute,
   frames advancing 0 or 2 ticks went from 39 (59.94 Hz ±0.2 ms) and 26
   (60.05 Hz) to 0 and 0 drawn at `now + owed`.
+- **Oscillators are a source a control can follow** (`oscillator.ts`, pure,
+  importing nothing of the piece so it can be lifted out, #363). Three in
+  the panel, each a shape, period, spread and voice (scene, root or line);
+  growth speed, the width band and the hue sweep can each follow one in
+  place of their slider, read live or at the moment a line or family was
+  born. Growth speed becomes **a rate per family**, scaling that family's
+  whole clock (growing, holding, undrawing), so time is still distance
+  within a family; the ground keeps the one speed, because its paint opens
+  cut ends at it. `grewAt` still divides by the slider's speed, so under an
+  oscillating speed the tone swings' timing is off; nothing has been done
+  about it. With every source on its slider the rate is exactly 1 and the
+  width takes `thick` as before, so the presets are unchanged by
+  construction. Under the dome at 10–30%/s, oscillator 1 per root read at
+  birth gave 9–15 different rates at a time between 1× and 3×; per scene,
+  one.

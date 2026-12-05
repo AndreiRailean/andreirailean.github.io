@@ -168,6 +168,17 @@ one-way sweep, rules of its own for the moving layer.
 > others it would make it feel a lot more varied. Probably another use for an
 > oscillator.
 
+## 2026-12-05 — oscillators as a source for a control
+
+> I'm happy to try building an oscillator here and not worry about what it
+> breaks.
+> i don't think we can have an oscillator section and a control could either
+> use a slider to set a value or it could pick one of the oscillators and
+> somehow peg the the oscillation to the values. whether an oscillation
+> applies to a line while it is alive, i.e. it changes speed as it moves or if
+> it is used to pick a line thickness for the next iteration, is something to
+> try. whether every control can be oscillated or only a select few.
+
 ## Open questions
 
 Questions the build could not answer by itself. Each is left as a setting or
@@ -218,3 +229,8 @@ a preset rather than decided.
   by chance, a gap and a wear oscillator. Andrei saw the seam at its best in
   the central star; a share that favoured roots planted at the centre, or a
   thread that frayed by distance from it, would aim it there; not built.
+- **Which controls can follow an oscillator.** Only three so far: growth
+  speed, the width band and the hue sweep. Each takes its slider, or one of
+  three oscillators, read live or at birth. Whether every control should, and
+  how one that decides what grows (segments, step) would follow one without
+  regrowing the drawing, is open.
