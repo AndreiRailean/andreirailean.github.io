@@ -11,7 +11,7 @@ import type { Settings } from "@/experiments/kaleidoscope/settings"
 export const PRESETS: Preset<Settings>[] = [
   {
     label: "the dome",
-    hint: "Eleven mirrored segments of bold bars from the sides over a dark grown ground, two in five of its growths painting black, and beneath the bars, at half their brightness, eleven more families that slide inward along their sides for their whole lives, sweeping slowly as they go, so their stars sink toward the centre and close over it like a dome. Three in ten of the ground's roots are old mirrors, leaving a frayed thread of older paint where their chunks meet their reflections, each opening and sealing on a slow wear of its own. Every family grows at a speed of its own, wandering between 10 and 25% a second, so stars overtake one another as they shrink, and each line takes its colour from a fast oscillator as it is born, and a new one each time it carries on past a turning point, so colours scatter from teal through violet to red and lines change colour as they grow.",
+    hint: "Eleven mirrored segments of bold bars from the sides over a dark grown ground, two in five of its growths painting black, and beneath the bars, at half their brightness, eleven more families that slide inward along their sides for their whole lives, sweeping slowly as they go, so their stars sink toward the centre and close over it like a dome. Three in ten of the ground's roots are old mirrors, leaving a frayed thread of older paint where their chunks meet their reflections, each opening and sealing on a slow wear of its own. Every family grows at a speed of its own, wandering between 10 and 25% a second, so stars overtake one another as they shrink, and each line follows a colour oscillator of its own, on a phase of its own, so colours scatter from teal through violet to red and each line drifts slowly through them as it lives.",
     settings: {
       segments: 11,
       symmetry: "mirror",
@@ -68,7 +68,7 @@ export const PRESETS: Preset<Settings>[] = [
       osc1Period: 1.05,
       osc1Spread: 0.65,
       osc2Shape: "triangle",
-      osc2Period: 0.5,
+      osc2Period: 7.5,
       osc2Spread: 0.55,
       osc3Shape: "random",
       osc3Period: 5,
@@ -79,7 +79,7 @@ export const PRESETS: Preset<Settings>[] = [
       widthBy: "slider",
       widthWhen: "birth",
       hueBy: "osc2",
-      hueWhen: "birth",
+      hueWhen: "live",
       groundSwingBy: "slider",
       lineSwingBy: "slider",
       mirrorWearBy: "slider",

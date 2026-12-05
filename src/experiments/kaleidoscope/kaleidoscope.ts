@@ -148,7 +148,7 @@ const STRAIGHT: Shape = { bend: 0, curve: 0, aim: null, drift: 0 }
 /** A line bending by its curl alone, from straight off where it starts. */
 const curled = (drift: number): Shape => ({ bend: 0, curve: drift, aim: null, drift })
 
-type Line = {
+export type Line = {
   x: number
   y: number
   dx: number
@@ -177,6 +177,12 @@ type Line = {
   family: Family
   /** Decisions this line's ancestry has taken. */
   depth: number
+  /**
+   * `depth` as the line was born. `depth` grows each time the line carries
+   * on past a decision, so a key hashed from it changed under a line already
+   * drawn, and a per-line oscillator jumped the whole line to a new colour.
+   */
+  bornDepth: number
   /** Which of `WIDTHS` widths it takes: 0 is `width`, the last `widest`. */
   thick: number
   alive: boolean
@@ -997,6 +1003,7 @@ export function createGrowth(initial: Settings, selfOnly = false) {
       t: now,
       family,
       depth,
+      bornDepth: depth,
       thick: Math.floor(family.widths() * WIDTHS),
       alive: true,
       gone: false,
@@ -1658,10 +1665,10 @@ export function oscOf(settings: Settings, route: Route): Osc | null {
 }
 
 /** A line's key for an oscillator: one for the scene, its family's, or its own. */
-function voiceKey(osc: Osc | null, seed: number, line: Line) {
+export function voiceKey(osc: Osc | null, seed: number, line: Line) {
   if (!osc || osc.voice === "scene") return 0
   const family = familyKey(seed, line.family.slot, line.family.births)
-  return osc.voice === "root" ? family : hashSeed(family, line.depth, line.k + 512, Math.round(line.born * 1e6))
+  return osc.voice === "root" ? family : hashSeed(family, line.bornDepth, line.k + 512, Math.round(line.born * 1e6))
 }
 
 /** A family's key for an oscillator, from its slot and birth: also a straight ground line's, which is its own family. */
@@ -1949,14 +1956,23 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
   /** Seconds into its family's life a point `s` along a line grew: time is distance, at `speed`. */
   const grewAt = (line: Line, s: number, speed: number) => (line.born + s) / (speed / 100)
 
+  /**
+   * A hue oscillator's value cut to the sweep's shades, so lines still share
+   * a few colours and a frame a few fills. Read live, a line's colour moves,
+   * and 24 shades of a wide sweep step by 8° at a time; there it is cut by
+   * the degree instead, so it fades.
+   */
+  const hueStep = (value: number) => {
+    const steps = settings.hueWhen === "live" ? Math.max(SHADES, Math.round(settings.hues)) : SHADES
+    return Math.round(value * steps) / steps
+  }
+
   /** Where along the sweep a line is coloured, or BLACK. */
   function shadeAt(of: Growth, line: Line, painted: boolean) {
     const { colourBy } = settings
     if (painted && paintsBlack(line)) return BLACK
     const hueOsc = oscOf(settings, "hueBy")
-    if (hueOsc && settings.tint > 0)
-      // Cut to the sweep's shades, so lines still share a few colours and a frame a few fills.
-      return Math.round(lineValue(hueOsc, of.seed(), line, settings.hueWhen, of.now()) * SHADES) / SHADES
+    if (hueOsc && settings.tint > 0) return hueStep(lineValue(hueOsc, of.seed(), line, settings.hueWhen, of.now()))
     if (!(settings.tint > 0 && colourBy !== "copy")) return 0
     return shadeOf(
       of,
@@ -2372,7 +2388,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
       if (!hueOsc) return stroke.at
       const key = hueOsc.voice === "scene" ? 0 : familyKey(groundSeed, stroke.slot, stroke.births)
       const t = settings.hueWhen === "birth" ? now - stroke.age : now
-      return Math.round(oscValue(hueOsc, key, t) * SHADES) / SHADES
+      return hueStep(oscValue(hueOsc, key, t))
     }
     const looks = new Map<string, Look>()
     for (let i = 0; i < strokes.length; i++) {

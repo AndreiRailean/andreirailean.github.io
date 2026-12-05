@@ -276,15 +276,17 @@ the piece is still being found.
   Addresses written while it sat on the oscillator keep it: `osc<n>Voice`
   is retired and still decoded, and normalize hands it to each route on that
   oscillator that the address doesn't give its own per.
-  **Per line is not fixed for a line's life**: `voiceKey` hashes
-  `line.depth`, which `decide` bumps each time a line carries on past a
-  decision point, so the whole line, drawn part included, takes a new hue (or
-  width, or swing) there even when read at birth. Measured on the dome, 20 s:
-  13 recolourings of drawn lines per line, 0 per root or scene. Andrei saw it
-  and liked it ("the moving line can now change its colour. that's nice"), and
-  the dome's hint describes it, so it stays until he decides; making "at
-  birth" hold means keying on the depth a line was born at. A family's
-  `births` also changes under its gone lines, which are never drawn.
+  **A line's own copy is fixed for its life**: `voiceKey` hashes
+  `bornDepth`, never `depth`, which `decide` bumps each time a line carries on
+  past a decision point. Keyed on `depth`, the whole line, drawn part included,
+  jumped to a new hue or width there even when read at birth: on the dome, 13
+  times in 20 s, about every 1.2 s a line. Andrei liked the change and not the
+  jump ("gradually changing colour and thickness than jumping between them"),
+  so the dome reads its hue live instead, on a 7.5 s triangle, matched to that
+  pace (a random jump moves a third of the sweep). Read live, a hue is cut by
+  the degree rather than to 24 shades (`hueStep`), so it moves at most 2° a
+  frame on the dome instead of 8° steps; that costs no frame time measured.
+  A family's `births` also changes under its gone lines, which are never drawn.
   Growth speed,
   the width band and the hue sweep can each follow one in
   place of their slider, read live or at the moment a line or family was

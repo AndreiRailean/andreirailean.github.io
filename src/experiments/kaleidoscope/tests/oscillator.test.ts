@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { between, OSC_SHAPES, oscValue, type Osc } from "@/experiments/kaleidoscope/oscillator"
 import { encodeScene } from "@/experiments/address"
-import { oscOf } from "@/experiments/kaleidoscope/kaleidoscope"
+import { createGrowth, oscOf, voiceKey } from "@/experiments/kaleidoscope/kaleidoscope"
+import { PRESETS } from "@/experiments/kaleidoscope/presets"
 import { DEFAULT_SETTINGS, normalizeSettings, REGISTRY, settingsFromQuery } from "@/experiments/kaleidoscope/settings"
 
 const osc = (patch: Partial<Osc> = {}): Osc => ({ shape: "sine", period: 4, spread: 0, voice: "root", ...patch })
@@ -73,5 +74,34 @@ describe("a control's copies of its oscillator", () => {
     const settings = settingsFromQuery(new URLSearchParams({ s: encodeScene(before, scene) }))
     expect([settings.huePer, settings.widthPer]).toEqual(["scene", "line"])
     expect(Object.keys(settings).filter((key) => key.endsWith("Voice"))).toEqual([])
+  })
+})
+
+/**
+ * Andrei, 2026-12-05: "we'd be better off gradually changing colour and
+ * thickness than jumping between them". A line read at birth keeps its value
+ * for life; one read live follows its own copy, which moves smoothly.
+ */
+describe("a line's own copy of an oscillator", () => {
+  it("stays the same copy for the line's whole life, past every decision it carries on through", () => {
+    const settings = normalizeSettings({ ...PRESETS[0]!.settings, seed: 18976, hueBy: "osc2", huePer: "line" })
+    const osc = oscOf(settings, "hueBy")!
+    const growth = createGrowth(settings)
+    const keys = new Map<object, number>()
+    let carriedOn = 0
+    const depths = new Map<object, number>()
+    for (let frame = 0; frame < 60 * 20; frame++) {
+      growth.advance(1 / 60)
+      for (const line of growth.lines()) {
+        if (line.gone) continue
+        const key = voiceKey(osc, settings.seed, line)
+        expect(keys.get(line) ?? key, "a drawn line changed copies").toBe(key)
+        keys.set(line, key)
+        if (depths.has(line) && depths.get(line) !== line.depth) carriedOn++
+        depths.set(line, line.depth)
+      }
+    }
+    // The case it guards has to happen: lines carrying on past decisions.
+    expect(carriedOn).toBeGreaterThan(5)
   })
 })
