@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs"
-import { test as base, expect, type JSHandle, type Page } from "@playwright/test"
+import { test as base, expect, type Frame, type JSHandle, type Page, type Request } from "@playwright/test"
 
 /**
  * Opening an experiment page and driving its console API.
@@ -176,8 +176,78 @@ export const test = base.extend<{ problems: string[]; noAnalytics: string[] }>({
         if (message.type() === "error") problems.push(`console.error: ${message.text()}`)
       })
       page.on("pageerror", (error) => problems.push(`uncaught: ${error.message}`))
+
+      // **A request the page itself walked away from is not a problem.** From
+      // Playwright 1.65 (Chromium 158) a load still in flight when its frame
+      // navigates or is removed reports `requestfailed` with
+      // `net::ERR_ABORTED`; 1.64 reported nothing. reel.spec.ts swaps pieces
+      // in and out mid-load, so six of its and theme.spec.ts's twenty tests
+      // failed on loads nobody wanted any more.
+      //
+      // So each request is tagged with the document that asked for it, and an
+      // abort is excused once its frame has started navigating past that
+      // document, or has been removed:
+      //
+      // - "Navigating" means a navigation *request*. `framenavigated` also
+      //   fires for `replaceState`, `pushState` and hash changes, which the kit
+      //   and the wall make on every change without leaving the page.
+      // - A document is the one in place until a navigation commits or fails.
+      //   The old one keeps running, and asking for things, after the
+      //   navigation request has gone out (the index's sky did, in 2 of 10
+      //   runs), and those loads are cancelled with it.
+      // - A child frame's navigation request arrives just *after* the abort it
+      //   causes, so an abort with no cause yet is reported, and withdrawn if
+      //   its frame starts a navigation or is removed within `LEAVING_MS`.
+      //   Anything later is unrelated, and the abort stays a problem.
+      const LEAVING_MS = 1_000
+      const started = new WeakMap<Frame, number>()
+      const settled = new WeakMap<Frame, number>()
+      const documentOf = new WeakMap<Request, number>()
+      const pending: { problem: string; frame: Frame; document: number; at: number }[] = []
+      const withdraw = (frame: Frame, leaving: (document: number) => boolean) => {
+        const now = Date.now()
+        for (const entry of pending.filter(
+          (e) => e.frame === frame && now - e.at <= LEAVING_MS && leaving(e.document),
+        )) {
+          pending.splice(pending.indexOf(entry), 1)
+          const at = problems.indexOf(entry.problem)
+          if (at >= 0) problems.splice(at, 1)
+        }
+      }
+      const settle = (frame: Frame) => {
+        if ((settled.get(frame) ?? 0) < (started.get(frame) ?? 0)) settled.set(frame, (settled.get(frame) ?? 0) + 1)
+      }
+      page.on("request", (request) => {
+        const frame = frameOf(request)
+        if (!frame) return
+        if (!request.isNavigationRequest()) {
+          documentOf.set(request, settled.get(frame) ?? 0)
+          return
+        }
+        // A redirect is the same navigation, so it starts no new document.
+        if (!request.redirectedFrom()) started.set(frame, (started.get(frame) ?? 0) + 1)
+        // A navigation request fetches the document it starts, so only a
+        // later navigation excuses it.
+        const fetching = started.get(frame) ?? 0
+        documentOf.set(request, fetching)
+        withdraw(frame, (document) => document < fetching)
+      })
+      // Only a navigation that has started commits; a same-document one finds
+      // nothing outstanding and moves nothing.
+      page.on("framenavigated", settle)
+      page.on("framedetached", (frame) => withdraw(frame, () => true))
       page.on("requestfailed", (request) => {
-        problems.push(`request failed: ${request.url()} (${request.failure()?.errorText ?? "unknown"})`)
+        const errorText = request.failure()?.errorText ?? "unknown"
+        const problem = `request failed: ${request.url()} (${errorText})`
+        problems.push(problem)
+        const frame = frameOf(request)
+        const document = documentOf.get(request)
+        // A navigation that fails leaves the old document in place.
+        if (frame && request.isNavigationRequest()) settle(frame)
+        if (errorText !== "net::ERR_ABORTED" || !frame || document === undefined) return
+        // Already leaving by the time the abort arrived, as the main frame is.
+        if (frame.isDetached() || (started.get(frame) ?? 0) > document) problems.pop()
+        else pending.push({ problem, frame, document, at: Date.now() })
       })
 
       await use(problems)
@@ -258,4 +328,13 @@ async function shot(page: Page, name: string): Promise<string> {
   await page.screenshot({ path })
   await test.info().attach(name, { path, contentType: "image/png" })
   return path
+}
+
+/** The frame that asked for `request`, or null for a service worker's, which has none. */
+function frameOf(request: Request): Frame | null {
+  try {
+    return request.frame()
+  } catch {
+    return null
+  }
 }
