@@ -265,8 +265,12 @@ the piece is still being found.
   it as a stutter, which Andrei saw on the dome. Over a simulated minute,
   frames advancing 0 or 2 ticks went from 39 (59.94 Hz ±0.2 ms) and 26
   (60.05 Hz) to 0 and 0 drawn at `now + owed`.
-- **Oscillators are a source a control can follow** (`oscillator.ts`, pure,
-  importing nothing of the piece so it can be lifted out, #363). Three in
+- **Oscillators are a source a control can follow** (#363). Built here and
+  lifted out unchanged once driven: the values are the section's
+  `oscillator.ts`, and the bank's and each route's controls are the kit's
+  `kit/oscillators.ts`. What stays here is what only this piece knows: which
+  layers turn a route off (`routeOff`), its voices (scene, root, line) and how
+  a line keys its copy (`voiceKey`). Three in
   the panel, each a shape, period and spread, in a box of its own. **How
   many copies run (per scene, root or line) belongs to the control using
   it**, `<route>Per` beside each `<route>By`, so one oscillator can run per
