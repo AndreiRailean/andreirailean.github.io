@@ -108,3 +108,75 @@ test("no analytics beacon leaves the machine", async ({ page, noAnalytics }) => 
       "went to the live property. Its route pattern has stopped matching.",
   ).toBeGreaterThan(0)
 })
+
+/**
+ * Which cancelled requests the `problems` fixture reports.
+ *
+ * From Playwright 1.65 (Chromium 158), a load still in flight when its frame
+ * navigates or is removed fires `requestfailed` with `net::ERR_ABORTED`. That
+ * is the page leaving, not the page failing, and reporting it failed six of
+ * twenty tests in `reel.spec.ts` and `theme.spec.ts`. These tests pin both
+ * sides of the line: the abort the page walked away from is excused, and an
+ * abort on a page that is still there is still reported.
+ *
+ * Each holds a request open with a route that never answers, so the abort is
+ * certain rather than a race against a fast static server, and each checks
+ * that the abort actually happened. Without that, a quiet `problems` would
+ * pass just as well when nothing was cancelled at all.
+ */
+const HELD = "/held-for-the-harness.js"
+
+test("a load its page navigated away from is not a problem", async ({ page, problems }) => {
+  const aborted: string[] = []
+  page.on("requestfailed", (request) => {
+    if (request.url().endsWith(HELD)) aborted.push(request.failure()?.errorText ?? "")
+  })
+  const held = new Promise<void>((resolve) =>
+    page.route(`**${HELD}`, () => {
+      resolve()
+      // Never answered: the navigation below is what ends it.
+    }),
+  )
+  await page.goto("/experiments/")
+  await page.evaluate((url) => {
+    const script = document.createElement("script")
+    script.src = url
+    document.head.append(script)
+  }, HELD)
+  await held
+
+  await page.goto("/")
+  await expect.poll(() => aborted).toEqual(["net::ERR_ABORTED"])
+  expect(problems).toEqual([])
+})
+
+test("a load its frame was removed from is not a problem", async ({ page, problems }) => {
+  const aborted: string[] = []
+  page.on("requestfailed", (request) => {
+    if (request.url().endsWith(HELD)) aborted.push(request.failure()?.errorText ?? "")
+  })
+  const held = new Promise<void>((resolve) => page.route(`**${HELD}`, () => resolve()))
+  await page.goto("/experiments/")
+  await page.evaluate((url) => {
+    const frame = document.createElement("iframe")
+    frame.srcdoc = `<script src="${url}"></script>`
+    frame.id = "harness-frame"
+    document.body.append(frame)
+  }, HELD)
+  await held
+
+  await page.evaluate(() => document.getElementById("harness-frame")!.remove())
+  await expect.poll(() => aborted).toEqual(["net::ERR_ABORTED"])
+  expect(problems).toEqual([])
+})
+
+test("an abort on a page that is still there is still a problem", async ({ page, problems }) => {
+  await page.route(`**${HELD}`, (route) => route.abort("aborted"))
+  await page.goto("/experiments/")
+  await page.evaluate((url) => fetch(url).catch(() => undefined), HELD)
+
+  await expect
+    .poll(() => problems.filter((problem) => problem.includes(HELD)))
+    .toEqual([expect.stringContaining("net::ERR_ABORTED")])
+  problems.length = 0
+})

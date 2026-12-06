@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs"
-import { test as base, expect, type JSHandle, type Page } from "@playwright/test"
+import { test as base, expect, type Frame, type JSHandle, type Page, type Request } from "@playwright/test"
 
 /**
  * Opening an experiment page and driving its console API.
@@ -176,8 +176,50 @@ export const test = base.extend<{ problems: string[]; noAnalytics: string[] }>({
         if (message.type() === "error") problems.push(`console.error: ${message.text()}`)
       })
       page.on("pageerror", (error) => problems.push(`uncaught: ${error.message}`))
+
+      // **A request the page itself walked away from is not a problem.** From
+      // Playwright 1.65 (Chromium 158) a load still in flight when its frame
+      // navigates or is removed reports `requestfailed` with
+      // `net::ERR_ABORTED`; 1.64 reported nothing. reel.spec.ts swaps pieces
+      // in and out mid-load, so six of its and theme.spec.ts's twenty tests
+      // failed on loads nobody wanted any more.
+      //
+      // The abort arrives *before* the frame's `framenavigated` or
+      // `framedetached`, so it cannot be judged when it arrives. It is
+      // reported at once, as any failure is, and withdrawn if the frame that
+      // asked for it then moves on: navigates to a later document than the
+      // one that made the request, or is removed. An abort on a page that
+      // stays, the case that means something broke, is never withdrawn.
+      const documents = new WeakMap<Frame, number>()
+      const issuedIn = new WeakMap<Request, number>()
+      const pending: { problem: string; frame: Frame; issued: number }[] = []
+      const withdraw = (leaving: (entry: (typeof pending)[number]) => boolean) => {
+        for (const entry of pending.filter(leaving)) {
+          pending.splice(pending.indexOf(entry), 1)
+          const at = problems.indexOf(entry.problem)
+          if (at >= 0) problems.splice(at, 1)
+        }
+      }
+      page.on("request", (request) => {
+        const frame = frameOf(request)
+        if (frame) issuedIn.set(request, documents.get(frame) ?? 0)
+      })
+      page.on("framenavigated", (frame) => {
+        const now = (documents.get(frame) ?? 0) + 1
+        documents.set(frame, now)
+        withdraw((entry) => entry.frame === frame && entry.issued < now)
+      })
+      page.on("framedetached", (frame) => withdraw((entry) => entry.frame === frame))
       page.on("requestfailed", (request) => {
-        problems.push(`request failed: ${request.url()} (${request.failure()?.errorText ?? "unknown"})`)
+        const errorText = request.failure()?.errorText ?? "unknown"
+        const problem = `request failed: ${request.url()} (${errorText})`
+        problems.push(problem)
+        const frame = frameOf(request)
+        const issued = issuedIn.get(request)
+        if (errorText !== "net::ERR_ABORTED" || !frame || issued === undefined) return
+        // Already gone by the time the abort arrived: nothing to wait for.
+        if (frame.isDetached() || (documents.get(frame) ?? 0) > issued) problems.pop()
+        else pending.push({ problem, frame, issued })
       })
 
       await use(problems)
@@ -258,4 +300,13 @@ async function shot(page: Page, name: string): Promise<string> {
   await page.screenshot({ path })
   await test.info().attach(name, { path, contentType: "image/png" })
   return path
+}
+
+/** The frame that asked for `request`, or null for a service worker's, which has none. */
+function frameOf(request: Request): Frame | null {
+  try {
+    return request.frame()
+  } catch {
+    return null
+  }
 }
