@@ -276,17 +276,33 @@ the piece is still being found.
   Addresses written while it sat on the oscillator keep it: `osc<n>Voice`
   is retired and still decoded, and normalize hands it to each route on that
   oscillator that the address doesn't give its own per.
-  **A line's own copy is fixed for its life**: `voiceKey` hashes
-  `bornDepth`, never `depth`, which `decide` bumps each time a line carries on
-  past a decision point. Keyed on `depth`, the whole line, drawn part included,
-  jumped to a new hue or width there even when read at birth: on the dome, 13
-  times in 20 s, about every 1.2 s a line. Andrei liked the change and not the
+  **A line's own copy is fixed for its life**: `voiceKey` hashes the line's
+  `self`, and a read at birth uses its `bornAt`. Both are set when the line
+  starts, and `continues` hands them on to every piece that carries it on
+  (`carryOn`) or bends it (a turn), as it hands on the width. A line is many
+  `Line` pieces, so anything hashed from the piece's own `depth`, `born` or
+  `t` changes at each joint. That happened twice: keyed on `depth`, which
+  `decide` bumps at each decision, the whole line jumped; keyed on the piece's
+  start, each joint stepped to a new hue. On the dome either was 13 jumps in
+  20 s, about every 1.2 s a line. The test in `tests/oscillator.test.ts` pairs
+  each ended piece with the one starting at its tip, because a map keyed by
+  `Line` object never compares two pieces and passed with every joint
+  changing. Andrei liked the change and not the
   jump ("gradually changing colour and thickness than jumping between them"),
   so the dome reads its hue live instead, on a 7.5 s triangle, matched to that
   pace (a random jump moves a third of the sweep). Read live, a hue is cut by
   the degree rather than to 24 shades (`hueStep`), so it moves at most 2° a
   frame on the dome instead of 8° steps; that costs no frame time measured.
   A family's `births` also changes under its gone lines, which are never drawn.
+  The scene's one copy (key 0) runs at the period set: spread strays copies
+  from one another, so it does nothing to the scene copy, and its control is
+  greyed out then. The straight ground has a clock of its own,
+  `strokeClock`. Under straight the ground growth never advances, so a read
+  of `ground.now()` stood still: a live hue never moved, and one read at
+  birth slid with each stroke's age. **Still open**: on the swing and wear
+  routes, "scene" reads the oscillator at the family's own time (`grewAt`),
+  so it is the same phase at each family's birth rather than one clock, as
+  it is for speed, hue, width and motion.
   Growth speed,
   the width band and the hue sweep can each follow one in
   place of their slider, read live or at the moment a line or family was
