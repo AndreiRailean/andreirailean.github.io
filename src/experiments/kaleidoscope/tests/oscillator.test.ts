@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest"
 import { between, OSC_SHAPES, oscValue, type Osc } from "@/experiments/kaleidoscope/oscillator"
 import { encodeScene } from "@/experiments/address"
-import { createGrowth, oscOf, voiceKey } from "@/experiments/kaleidoscope/kaleidoscope"
+import { createGrowth, oscOf, voiceKey, type Line } from "@/experiments/kaleidoscope/kaleidoscope"
 import { PRESETS } from "@/experiments/kaleidoscope/presets"
-import { DEFAULT_SETTINGS, normalizeSettings, REGISTRY, settingsFromQuery } from "@/experiments/kaleidoscope/settings"
+import {
+  CONTROLS,
+  DEFAULT_SETTINGS,
+  normalizeSettings,
+  REGISTRY,
+  settingsFromQuery,
+  type Settings,
+} from "@/experiments/kaleidoscope/settings"
 
 const osc = (patch: Partial<Osc> = {}): Osc => ({ shape: "sine", period: 4, spread: 0, voice: "root", ...patch })
 const times = Array.from({ length: 400 }, (_, i) => i * 0.037)
@@ -82,26 +89,86 @@ describe("a control's copies of its oscillator", () => {
  * thickness than jumping between them". A line read at birth keeps its value
  * for life; one read live follows its own copy, which moves smoothly.
  */
+describe("the scene's one copy", () => {
+  it("runs at the period set, whatever the spread, which only strays copies from one another", () => {
+    const osc: Osc = { shape: "saw", period: 8, spread: 0.5, voice: "scene" }
+    for (const t of [0.3, 2.1, 5.7]) expect(oscValue(osc, 0, t + 8)).toBeCloseTo(oscValue(osc, 0, t), 9)
+  })
+})
+
+describe("an oscillator's controls", () => {
+  const inert = (key: string, patch: Partial<Settings>) => {
+    const control = CONTROLS.find((each) => "key" in each && each.key === key)!
+    const settings = normalizeSettings({ ...PRESETS[0]!.settings, seed: 1, ...patch })
+    return Boolean(control.inert?.(settings as never))
+  }
+
+  it("go grey while the only control following it is on a layer that is off", () => {
+    const followed = { hueBy: "osc1", huePer: "line", speedBy: "slider", widthBy: "slider" } as const
+    for (const key of ["osc1Shape", "osc1Period", "osc1Spread", "hueWhen", "huePer"])
+      expect([key, inert(key, { ...followed, tint: 0 })]).toEqual([key, true])
+    // Paired presence: the same controls live with the layer on.
+    for (const key of ["osc1Shape", "osc1Period", "osc1Spread", "hueWhen", "huePer"])
+      expect([key, inert(key, { ...followed, tint: 1 })]).toEqual([key, false])
+  })
+
+  it("grey out wear per with the ground off, as wear by does", () => {
+    expect(inert("mirrorWearPer", { mirrorWearBy: "osc2", ground: 0 })).toBe(true)
+    expect(inert("mirrorWearPer", { mirrorWearBy: "osc2", ground: 120, groundForm: "grown", oldMirrors: 0.5 })).toBe(
+      false,
+    )
+  })
+})
+
 describe("a line's own copy of an oscillator", () => {
-  it("stays the same copy for the line's whole life, past every decision it carries on through", () => {
-    const settings = normalizeSettings({ ...PRESETS[0]!.settings, seed: 18976, hueBy: "osc2", huePer: "line" })
-    const osc = oscOf(settings, "hueBy")!
+  /**
+   * Each joint where a line goes on as a new piece: the piece that ended and
+   * the one that started from its tip, in the same family, within one frame.
+   * A piece carrying the line on keeps its `k`; a bend or an offshoot is one off.
+   */
+  function joints(patch: Partial<Settings>, seconds: number) {
+    const settings = normalizeSettings({ ...PRESETS[0]!.settings, seed: 18976, ...patch })
     const growth = createGrowth(settings)
-    const keys = new Map<object, number>()
-    let carriedOn = 0
-    const depths = new Map<object, number>()
-    for (let frame = 0; frame < 60 * 20; frame++) {
+    const found: { from: Line; to: Line }[] = []
+    let alive = new Set<Line>()
+    for (let frame = 0; frame < 60 * seconds; frame++) {
       growth.advance(1 / 60)
-      for (const line of growth.lines()) {
-        if (line.gone) continue
-        const key = voiceKey(osc, settings.seed, line)
-        expect(keys.get(line) ?? key, "a drawn line changed copies").toBe(key)
-        keys.set(line, key)
-        if (depths.has(line) && depths.get(line) !== line.depth) carriedOn++
-        depths.set(line, line.depth)
+      const lines = growth.lines()
+      const died = [...alive].filter((line) => !line.alive)
+      for (const to of lines) {
+        if (!to.alive || alive.has(to)) continue
+        for (const from of died) {
+          // Exact for a piece carrying on; a bend is born on the family's
+          // clock, which runs a few thousandths behind the tip.
+          const atTip = Math.abs(from.born + from.len - to.born) < 0.01
+          if (from.family === to.family && atTip && Math.abs(from.k - to.k) <= 1) found.push({ from, to })
+        }
       }
+      alive = new Set(lines.filter((line) => line.alive))
     }
-    // The case it guards has to happen: lines carrying on past decisions.
-    expect(carriedOn).toBeGreaterThan(5)
+    return { settings, found }
+  }
+
+  const sameCopy = (settings: Settings, from: Line, to: Line) => {
+    const osc = oscOf(settings, "hueBy")!
+    return (
+      [voiceKey(osc, settings.seed, to), to.bornAt].join() === [voiceKey(osc, settings.seed, from), from.bornAt].join()
+    )
+  }
+
+  it("is kept by every piece that carries the line on, so its colour has no joint", () => {
+    // The dome: curling lines, each carrying on as a new piece at every decision.
+    const { settings, found } = joints({ hueBy: "osc2", huePer: "line" }, 20)
+    const carried = found.filter(({ from, to }) => from.k === to.k)
+    expect(carried.length, "the case it guards has to happen").toBeGreaterThan(5)
+    expect(carried.filter(({ from, to }) => !sameCopy(settings, from, to))).toEqual([])
+  })
+
+  it("is kept through a bend, which is one line changing direction", () => {
+    // No splits and no curl, so every piece one off from the one that ended is a bend.
+    const { settings, found } = joints({ hueBy: "osc2", huePer: "line", split: 0, turn: 0.6, curl: 0 }, 20)
+    const bent = found.filter(({ from, to }) => from.k !== to.k)
+    expect(bent.length, "the case it guards has to happen").toBeGreaterThan(5)
+    expect(bent.filter(({ from, to }) => !sameCopy(settings, from, to))).toEqual([])
   })
 })

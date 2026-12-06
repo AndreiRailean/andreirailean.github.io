@@ -219,8 +219,29 @@ export const ROUTES = [
   "motionBy",
 ] as const
 
+/** Whether a route's own layer is off, so whatever it follows moves nothing. */
+const routeOff = (settings: Settings, route: Route): boolean => {
+  switch (route) {
+    case "hueBy":
+      return settings.tint === 0
+    case "groundSwingBy":
+      return settings.ground === 0 || settings.groundSwing === 0
+    case "lineSwingBy":
+      return settings.lineSwing === 0
+    case "mirrorWearBy":
+      return settings.ground === 0 || settings.groundForm === "straight" || settings.oldMirrors === 0
+    case "motionBy":
+      return settings.moving === 0 || (settings.slide === 0 && settings.sweep === 0)
+    default:
+      return false
+  }
+}
+
+/** Whether a route follows oscillator `osc` on a layer that is on. */
+const follows = (settings: Settings, route: Route, osc: Source) => settings[route] === osc && !routeOff(settings, route)
+
 /** Whether anything in the scene follows oscillator `osc`. */
-export const usesOsc = (settings: Settings, osc: Source) => ROUTES.some((key) => settings[key] === osc)
+export const usesOsc = (settings: Settings, osc: Source) => ROUTES.some((key) => follows(settings, key, osc))
 
 export type Route = (typeof ROUTES)[number]
 
@@ -229,7 +250,7 @@ export const perOf = (route: Route) => route.replace(/By$/, "Per") as `${string}
 
 /** Whether anything runs more than one copy of oscillator `osc`, so its copies can drift apart. */
 const copiesOf = (settings: Settings, osc: Source) =>
-  ROUTES.some((key) => settings[key] === osc && settings[perOf(key)] !== "scene")
+  ROUTES.some((key) => follows(settings, key, osc) && settings[perOf(key)] !== "scene")
 
 /** A source dropdown's options, the first naming what the control follows without an oscillator. */
 const sourceOptions = (own: string) => [
@@ -775,7 +796,7 @@ export const CONTROLS: Control[] = [
       { value: "line", label: "line" },
     ],
     hint: "How many copies of the oscillator this runs, each starting at its own point in the cycle: one for the whole scene, so everything moves together like a clock; one per root, so each root's family has its own; or one per line, so every line has its own.",
-    inert: (settings: Settings) => settings.hueBy === "slider" || settings.tint === 0,
+    inert: (settings: Settings) => settings.hueBy === "slider" || routeOff(settings, "hueBy"),
   },
   {
     kind: "choice",
@@ -787,7 +808,7 @@ export const CONTROLS: Control[] = [
       { value: "birth", label: "at birth" },
     ],
     hint: "Live: every line's colour travels as the oscillator moves. At birth: a line takes the colour the oscillator has as it is born, and keeps it.",
-    inert: (settings: Settings) => settings.hueBy === "slider",
+    inert: (settings: Settings) => settings.hueBy === "slider" || routeOff(settings, "hueBy"),
   },
   {
     kind: "choice",
@@ -822,7 +843,7 @@ export const CONTROLS: Control[] = [
     select: true,
     options: /* @__PURE__ */ sourceOptions("own period"),
     hint: "What the lines' swing follows: its own period, below, or an oscillator, with the oscillator's shape and period. The oscillator at its low is full colour, at its high as dark as swing goes. Read as a line grows, so it keeps the oscillation along its length.",
-    inert: (settings: Settings) => settings.lineSwing === 0,
+    inert: (settings: Settings) => routeOff(settings, "lineSwingBy"),
   },
   {
     kind: "choice",
@@ -835,7 +856,7 @@ export const CONTROLS: Control[] = [
       { value: "line", label: "line" },
     ],
     hint: "How many copies of the oscillator this runs, each starting at its own point in the cycle: one for the whole scene, so everything moves together like a clock; one per root, so each root's family has its own; or one per line, so every line has its own.",
-    inert: (settings: Settings) => settings.lineSwingBy === "slider" || settings.lineSwing === 0,
+    inert: (settings: Settings) => settings.lineSwingBy === "slider" || routeOff(settings, "lineSwingBy"),
   },
   {
     kind: "slider",
@@ -966,7 +987,7 @@ export const CONTROLS: Control[] = [
     select: true,
     options: /* @__PURE__ */ sourceOptions("own period"),
     hint: "What the ground's swing follows: its own period, below, or an oscillator, with the oscillator's shape and period. The oscillator at its low is the ground tone, at its high as dark as ground swing goes. Read as each growth paints, so it keeps the oscillation along its length.",
-    inert: (settings: Settings) => settings.ground === 0 || settings.groundSwing === 0,
+    inert: (settings: Settings) => routeOff(settings, "groundSwingBy"),
   },
   {
     kind: "choice",
@@ -979,8 +1000,7 @@ export const CONTROLS: Control[] = [
       { value: "line", label: "line" },
     ],
     hint: "How many copies of the oscillator this runs, each starting at its own point in the cycle: one for the whole scene, so everything moves together like a clock; one per root, so each root's family has its own; or one per line, so every line has its own.",
-    inert: (settings: Settings) =>
-      settings.groundSwingBy === "slider" || settings.ground === 0 || settings.groundSwing === 0,
+    inert: (settings: Settings) => settings.groundSwingBy === "slider" || routeOff(settings, "groundSwingBy"),
   },
   {
     kind: "slider",
@@ -1053,8 +1073,7 @@ export const CONTROLS: Control[] = [
     select: true,
     options: /* @__PURE__ */ sourceOptions("mirror wear"),
     hint: "What opens and seals old mirrors' threads: mirror wear's own period, below, or an oscillator, with its shape and period. The oscillator at its low is sealed, at its high open as wide as mirror gap.",
-    inert: (settings: Settings) =>
-      settings.ground === 0 || settings.groundForm === "straight" || settings.oldMirrors === 0,
+    inert: (settings: Settings) => routeOff(settings, "mirrorWearBy"),
   },
   {
     kind: "choice",
@@ -1067,7 +1086,7 @@ export const CONTROLS: Control[] = [
       { value: "line", label: "line" },
     ],
     hint: "How many copies of the oscillator this runs, each starting at its own point in the cycle: one for the whole scene, so everything moves together like a clock; one per root, so each root's family has its own; or one per line, so every line has its own.",
-    inert: (settings: Settings) => settings.mirrorWearBy === "slider",
+    inert: (settings: Settings) => settings.mirrorWearBy === "slider" || routeOff(settings, "mirrorWearBy"),
   },
   {
     kind: "slider",
@@ -1141,7 +1160,7 @@ export const CONTROLS: Control[] = [
     select: true,
     options: /* @__PURE__ */ sourceOptions("own period"),
     hint: "What a moving family's slide and sweep follow: motion period, below, or an oscillator, with its shape and period. Slide and sweep each take it on a phase of their own. The oscillator's low and high are either end of the slide and the sweep; slide way out or in slides from the root one way, so a saw slides out and jumps back.",
-    inert: (settings: Settings) => settings.moving === 0 || (settings.slide === 0 && settings.sweep === 0),
+    inert: (settings: Settings) => routeOff(settings, "motionBy"),
   },
   {
     kind: "choice",
@@ -1153,8 +1172,7 @@ export const CONTROLS: Control[] = [
       { value: "root", label: "root" },
     ],
     hint: "How many copies of the oscillator this runs, each starting at its own point in the cycle: one for the whole scene, so every family moves in step like a clock; or one per root, so each family has its own. A family grows and moves as one, so there is no per line here.",
-    inert: (settings: Settings) =>
-      settings.motionBy === "slider" || settings.moving === 0 || (settings.slide === 0 && settings.sweep === 0),
+    inert: (settings: Settings) => settings.motionBy === "slider" || routeOff(settings, "motionBy"),
   },
   {
     kind: "slider",

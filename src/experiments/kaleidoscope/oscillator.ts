@@ -49,7 +49,9 @@ function wander(key: number, x: number) {
 /** The oscillator's value for the voice `key` at time `t` seconds: 0 to 1. */
 export function oscValue(osc: Osc, key: number, t: number): number {
   const { phase, stray } = voiceOf(key)
-  const period = Math.max(0.05, osc.period * (1 + Math.min(0.95, osc.spread) * stray))
+  // The scene's one copy runs at the period set: spread is how copies stray
+  // from one another, and with one copy there is nothing to stray from.
+  const period = key === 0 ? osc.period : Math.max(0.05, osc.period * (1 + Math.min(0.95, osc.spread) * stray))
   return waveAt(osc.shape, t / period + phase, key)
 }
 

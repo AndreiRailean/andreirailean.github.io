@@ -178,11 +178,14 @@ export type Line = {
   /** Decisions this line's ancestry has taken. */
   depth: number
   /**
-   * `depth` as the line was born. `depth` grows each time the line carries
-   * on past a decision, so a key hashed from it changed under a line already
-   * drawn, and a per-line oscillator jumped the whole line to a new colour.
+   * The line's own identity for a per-line oscillator, and the scene seconds
+   * it was born at for one read at birth. A piece that carries the line on,
+   * or bends it, takes both from the piece before: hashed from the piece's
+   * own depth or start, the copy changed at every joint, and a per-line hue
+   * stepped 13 times in 20 s on `the dome`.
    */
-  bornDepth: number
+  self: number
+  bornAt: number
   /** Which of `WIDTHS` widths it takes: 0 is `width`, the last `widest`. */
   thick: number
   alive: boolean
@@ -1003,7 +1006,8 @@ export function createGrowth(initial: Settings, selfOnly = false) {
       t: now,
       family,
       depth,
-      bornDepth: depth,
+      self: hashSeed(depth, k + 512, Math.round(family.clock * 1e6)),
+      bornAt: now,
       thick: Math.floor(family.widths() * WIDTHS),
       alive: true,
       gone: false,
@@ -1052,11 +1056,20 @@ export function createGrowth(initial: Settings, selfOnly = false) {
       shape,
     )
     const link = lines[next]!
-    link.thick = line.thick
+    continues(link, line)
+    // Its age too, so colour by age has no joint either.
+    link.t = line.t
     link.next = line.next - line.len
     link.born = line.born + line.len
     line.head = link.tail ? [link.tail] : null
     return next
+  }
+
+  /** `link` goes on as `line`: its width, and its own copy of any oscillator, read at the same birth. */
+  function continues(link: Line, line: Line) {
+    link.thick = line.thick
+    link.self = line.self
+    link.bornAt = line.bornAt
   }
 
   /** The largest whole number of angles a line may run off the middle and still grow outward. */
@@ -1367,9 +1380,9 @@ export function createGrowth(initial: Settings, selfOnly = false) {
         line.jy = tipY
       } else {
         end(line, "turn")
-        // A bend: one line changing direction, so one width, mitred.
+        // A bend: one line changing direction, so one width and one copy, mitred.
         const child = lines[turned]!
-        child.thick = line.thick
+        continues(child, line)
         line.head = child.tail ? [child.tail] : null
       }
       return
@@ -1668,7 +1681,7 @@ export function oscOf(settings: Settings, route: Route): Osc | null {
 export function voiceKey(osc: Osc | null, seed: number, line: Line) {
   if (!osc || osc.voice === "scene") return 0
   const family = familyKey(seed, line.family.slot, line.family.births)
-  return osc.voice === "root" ? family : hashSeed(family, line.bornDepth, line.k + 512, Math.round(line.born * 1e6))
+  return osc.voice === "root" ? family : hashSeed(family, line.self)
 }
 
 /** A family's key for an oscillator, from its slot and birth: also a straight ground line's, which is its own family. */
@@ -1679,7 +1692,7 @@ const byCopyOf = (settings: Settings) => settings.colourBy === "copy" && setting
 
 /** An oscillator's value for a line: at the moment it was born, or `now`. */
 function lineValue(osc: Osc, seed: number, line: Line, when: Settings["speedWhen"], now: number) {
-  return oscValue(osc, voiceKey(osc, seed, line), when === "birth" ? line.t : now)
+  return oscValue(osc, voiceKey(osc, seed, line), when === "birth" ? line.bornAt : now)
 }
 
 export function shadeScale(settings: Settings, movingLayer: boolean) {
@@ -1883,6 +1896,12 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
   const straight = () => settings.groundForm === "straight"
   /** One straight ground line per slot, each started again somewhere new once it has crossed. */
   let strokes: Stroke[] = []
+  /**
+   * The straight ground's clock, in scene seconds since it started afresh.
+   * Under straight the ground growth never advances, so its clock stood still:
+   * a live hue never moved and one read at birth slid with each stroke's age.
+   */
+  let strokeClock = 0
 
   function size() {
     ;({ width, height, dpr } = fitCanvas(canvas))
@@ -2337,7 +2356,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     const pick = rng()
     const at =
       settings.colourBy === "age"
-        ? (Math.floor((ground.now() / AGE_SPAN) * SHADES) % SHADES) / SHADES
+        ? (Math.floor((strokeClock / AGE_SPAN) * SHADES) % SHADES) / SHADES
         : settings.tint > 0 && settings.colourBy !== "copy"
           ? pick
           : 0
@@ -2357,6 +2376,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
 
   function advanceStrokes(seconds: number) {
     const speed = groundOf(settings).speed / 100
+    strokeClock += seconds
     for (const stroke of strokes) {
       if (stroke.grown >= 0) stroke.age += seconds
       stroke.grown = Math.min(stroke.length, stroke.grown + speed * seconds)
@@ -2382,7 +2402,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     const rule = groundRule()
     const groundSeed = groundOf(settings).seed
     const hueOsc = settings.tint > 0 ? oscOf(settings, "hueBy") : null
-    const now = ground.now()
+    const now = strokeClock
     // Its place on the sweep: chosen at its birth, or by the hue oscillator in place of colour by.
     const strokeShade = (stroke: Stroke) => {
       if (!hueOsc) return stroke.at
@@ -2805,6 +2825,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
       if (groundOn() && (reformed || before.ground === 0 || (straight() ? recut : regrew))) {
         if (!regrew) ground.regrow()
         strokes = []
+        strokeClock = 0
         wipe()
       }
       loop.repaint()
@@ -2830,6 +2851,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
       moving.regrow()
       ground.regrow()
       strokes = []
+      strokeClock = 0
       wipe()
       loop.repaint()
     },
