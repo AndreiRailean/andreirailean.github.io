@@ -207,6 +207,13 @@ time they carry on past a turning point.
 > notice that before. i thought hue assignment was for the lifetime of the
 > line. looks like moving lines change their colour throughout their life
 
+## 2026-12-05 — drift, not jump
+
+Said of the same lines, whose colour and width jumped at each turning point.
+
+> i think we'd be better off gradually changing colour and thickness than
+> jumping between them.
+
 ## Open questions
 
 Questions the build could not answer by itself. Each is left as a setting or
