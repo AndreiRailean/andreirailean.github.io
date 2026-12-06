@@ -38,12 +38,13 @@
 import { context2d, fitCanvas } from "@/experiments/simulation/canvas"
 import { steadyLoop } from "@/experiments/simulation/loop"
 import { hashSeed, makeRng, type Rng } from "@/experiments/random"
-import { between, oscValue, shortestPeriod, type Osc } from "@/experiments/kaleidoscope/oscillator"
+import { bankOsc, between, oscValue, shortestPeriod, type Osc } from "@/experiments/oscillator"
 import {
   CLOCK_RATE,
   HOLD_FOREVER,
   needsRegrow,
   perOf,
+  type OscVoice,
   type Route,
   type Settings,
 } from "@/experiments/kaleidoscope/settings"
@@ -1663,18 +1664,10 @@ function groundOf(settings: Settings): Settings {
  * more families than there are roots, so none wraps round past the sweep.
  */
 /** The oscillator a control follows, or null when it follows its slider. */
-export function oscOf(settings: Settings, route: Route): Osc | null {
-  const source = settings[route]
-  if (source === "slider") return null
-  const n = source === "osc1" ? 1 : source === "osc2" ? 2 : 3
-  return {
-    shape: settings[`osc${n}Shape`],
-    period: settings[`osc${n}Period`],
-    spread: settings[`osc${n}Spread`],
-    // How many copies is the control's to say, not the oscillator's: one
-    // oscillator can run per line for one control and per root for another.
-    voice: settings[perOf(route)],
-  }
+export function oscOf(settings: Settings, route: Route): Osc<OscVoice> | null {
+  // How many copies is the control's to say, not the oscillator's: one
+  // oscillator can run per line for one control and per root for another.
+  return bankOsc(settings, settings[route], settings[perOf(route)])
 }
 
 /** A line's key for an oscillator: one for the scene, its family's, or its own. */
