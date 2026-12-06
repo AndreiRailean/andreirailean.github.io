@@ -10,7 +10,8 @@
  * `src/experiments/docs/adr/20261016-the-kit-is-tested-as-a-library.md`.
  *
  * **It holds one of everything the kit offers** — a linear and a log slider, a
- * bound pair, a choice in a row and one stacked, a toggle, a set with a floor,
+ * bound pair, a choice in a row, one stacked, one as a dropdown and one drawn
+ * as icons, a toggle, a set with a floor,
  * a line of text, a governed group, an action with a shortcut, a reroll, an
  * escape hatch and a theme — and twelve presets, so that both sides of the
  * nine-key limit exist. Every value here is chosen for what it makes testable
@@ -34,6 +35,8 @@ import { ROLL, type Preset } from "@/experiments/piece"
 export const MODES = ["one", "two", "three"] as const
 export const ROUTES = ["near", "far", "around", "through"] as const
 export const MARKS = ["dot", "ring", "bar", "cross"] as const
+export const PICKS = ["slider", "a much longer option", "b"] as const
+export const WAVES = ["flat", "rise"] as const
 
 export type Settings = {
   seed: number
@@ -44,6 +47,8 @@ export type Settings = {
   verbose: number
   mode: (typeof MODES)[number]
   route: (typeof ROUTES)[number]
+  pick: (typeof PICKS)[number]
+  wave: (typeof WAVES)[number]
   flag: boolean
   marks: string[]
   words: string
@@ -68,6 +73,14 @@ const TRACKS: Record<NumericKey, Track> = {
 }
 
 const TEXT_BYTES = 16
+
+function waveIcon(wave: (typeof WAVES)[number]): Node {
+  const canvas = document.createElement("canvas")
+  canvas.width = 18
+  canvas.height = 18
+  canvas.dataset.wave = wave
+  return canvas
+}
 
 export const CONTROLS: Control<string & keyof Settings>[] = [
   {
@@ -128,6 +141,24 @@ export const CONTROLS: Control<string & keyof Settings>[] = [
       { value: "through", label: "straight through" },
     ],
     hint: "A choice of phrases, stacked.",
+  },
+  {
+    kind: "choice",
+    key: "pick",
+    label: "pick",
+    group: "shape",
+    select: true,
+    options: PICKS.map((value) => ({ value, label: value })),
+    hint: "A choice as a dropdown, inert while the flag is off.",
+    inert: (settings: Settings) => !settings.flag,
+  },
+  {
+    kind: "choice",
+    key: "wave",
+    label: "wave",
+    group: "shape",
+    options: WAVES.map((value) => ({ value, label: value, icon: () => waveIcon(value) })),
+    hint: "A choice drawn as icons.",
   },
   {
     kind: "toggle",
@@ -193,6 +224,8 @@ export const DEFAULT_SETTINGS: Settings = {
   verbose: 50,
   mode: "one",
   route: "near",
+  pick: "slider",
+  wave: "flat",
   flag: false,
   marks: ["dot", "ring"],
   words: "",
@@ -210,6 +243,8 @@ export function normalizeSettings(patch: Partial<Settings>, base: Settings = DEF
     ...merged,
     mode: oneOf(MODES, merged.mode, base.mode),
     route: oneOf(ROUTES, merged.route, base.route),
+    pick: oneOf(PICKS, merged.pick, base.pick),
+    wave: oneOf(WAVES, merged.wave, base.wave),
     flag: typeof merged.flag === "boolean" ? merged.flag : base.flag,
     layer: typeof merged.layer === "boolean" ? merged.layer : base.layer,
     words: typeof merged.words === "string" ? withinBytes(merged.words, TEXT_BYTES) : base.words,
@@ -246,6 +281,8 @@ export const REGISTRY: readonly Slot[] = [
   { key: "layer", kind: "bool" },
   { key: "depth", kind: "num", grid: 0.01, origin: 0, bits: 7 },
   { key: "tint", kind: "num", grid: 0.01, origin: 0, bits: 7 },
+  { key: "pick", kind: "enum", options: PICKS },
+  { key: "wave", kind: "enum", options: WAVES },
 ]
 
 export function settingsFromQuery(params: URLSearchParams): Settings {

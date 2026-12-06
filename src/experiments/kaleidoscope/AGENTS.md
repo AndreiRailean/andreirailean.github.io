@@ -265,3 +265,86 @@ the piece is still being found.
   it as a stutter, which Andrei saw on the dome. Over a simulated minute,
   frames advancing 0 or 2 ticks went from 39 (59.94 Hz ±0.2 ms) and 26
   (60.05 Hz) to 0 and 0 drawn at `now + owed`.
+- **Oscillators are a source a control can follow** (`oscillator.ts`, pure,
+  importing nothing of the piece so it can be lifted out, #363). Three in
+  the panel, each a shape, period and spread, in a box of its own. **How
+  many copies run (per scene, root or line) belongs to the control using
+  it**, `<route>Per` beside each `<route>By`, so one oscillator can run per
+  line for the hue and per root for growth; `oscOf(settings, route)` puts
+  it into the `Osc` it hands out. Growth and motion offer no per line, since
+  a family grows and moves as one, and normalize turns line into root there.
+  Addresses written while it sat on the oscillator keep it: `osc<n>Voice`
+  is retired and still decoded, and normalize hands it to each route on that
+  oscillator that the address doesn't give its own per.
+  **A line's own copy is fixed for its life**: `voiceKey` hashes the line's
+  `self`, and a read at birth uses its `bornAt`. Both are set when the line
+  starts, and `continues` hands them on to every piece that carries it on
+  (`carryOn`) or bends it (a turn), as it hands on the width. A line is many
+  `Line` pieces, so anything hashed from the piece's own `depth`, `born` or
+  `t` changes at each joint. That happened twice: keyed on `depth`, which
+  `decide` bumps at each decision, the whole line jumped; keyed on the piece's
+  start, each joint stepped to a new hue. On the dome either was 13 jumps in
+  20 s, about every 1.2 s a line. The test in `tests/oscillator.test.ts` pairs
+  each ended piece with the one starting at its tip, because a map keyed by
+  `Line` object never compares two pieces and passed with every joint
+  changing. Andrei liked the change and not the
+  jump ("gradually changing colour and thickness than jumping between them"),
+  so the dome reads its hue live instead, on a 7.5 s triangle, matched to that
+  pace (a random jump moves a third of the sweep). Read live, a hue is cut by
+  the degree rather than to 24 shades (`hueStep`), so it moves at most 2° a
+  frame on the dome instead of 8° steps; that costs no frame time measured.
+  A family's `births` also changes under its gone lines, which are never drawn.
+  The scene's one copy (key 0) runs at the period set: spread strays copies
+  from one another, so it does nothing to the scene copy, and its control is
+  greyed out then. The straight ground has a clock of its own,
+  `strokeClock`. Under straight the ground growth never advances, so a read
+  of `ground.now()` stood still: a live hue never moved, and one read at
+  birth slid with each stroke's age. **Still open**: on the swing and wear
+  routes, "scene" reads the oscillator at the family's own time (`grewAt`),
+  so it is the same phase at each family's birth rather than one clock, as
+  it is for speed, hue, width and motion.
+  Growth speed,
+  the width band and the hue sweep can each follow one in
+  place of their slider, read live or at the moment a line or family was
+  born. Growth speed becomes **a rate per family**, scaling that family's
+  whole clock (growing, holding, undrawing), so time is still distance
+  within a family; the ground keeps the one speed, because its paint opens
+  cut ends at it. `grewAt` still divides by the slider's speed, so under an
+  oscillating speed the tone swings' timing is off; nothing has been done
+  about it. With every source on its slider the rate is exactly 1 and the
+  width takes `thick` as before, so the presets are unchanged by
+  construction. Under the dome at 10–30%/s, oscillator 1 per root read at
+  birth gave 9–15 different rates at a time between 1× and 3×; per scene,
+  one.
+
+  **Every sweep can follow one too** (`ROUTES` in `settings.ts`): the
+  ground's and the lines' tone swings, old mirrors' wear, and the moving
+  layer's slide and sweep each take "own period" (the built-in sine, as
+  before) or an oscillator, whose value replaces the sine's 0–1 and whose
+  period replaces the period slider (greyed meanwhile). The gates stay
+  built-in square waves: holding a swing needs its on-time integrated, which
+  a shape in general has no closed form for. Slide and sweep read the same
+  oscillator on two keys, so they keep apart; one-way slide under an
+  oscillator slides from the root by its value, so a saw is a one-way
+  slide that jumps back. A hue oscillator **replaces colour by entirely**,
+  copy colouring and straight ground strokes included, so colour by greys
+  out; straight strokes now draw their colour's random number whatever
+  colours them, so colour by moves no stroke's start (every straight preset
+  already drew it, so none moved). Measured by canvas diff under
+  `settle()` with spin 0 (spin's angle carries the live frame's fraction
+  and adds noise to every edge): each route against its own period moved
+  5–44% of pixels; the same switch with its layer off moved 0–0.3%.
+
+  **What one costs** (2026-12-05, 1200×900 headless, timing 60× `settle(0)`,
+  which only draws, alternating cases in one page): a read is 60–190 ns, random
+  dearest. Every route on one oscillator per line drew a frame in 11.6 ms
+  against 10.2 (noise ±0.1), and all of it was the lines' swing. That's the
+  **period, not the oscillator**: `rampOf` lays sixteen stops a swing, so a
+  0.5 s period makes up to 64 stops a line. The own period at 0.5 s costs the
+  same; the oscillator at the own 6 s period costs nothing. In the address, the
+  three oscillators and their routes are 97 of 420 bits with each route's per, 88 characters against
+  66 without them.
+
+  **A canvas in the panel is a canvas**: the piece's own `canvas` rule
+  (fixed, full-screen) took the shape icons too and stretched them across
+  the page; it is `#field` now.

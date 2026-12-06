@@ -283,6 +283,48 @@ test("a choice's buttons set their own value, in a row or stacked", async ({ pag
 })
 
 /**
+ * A dropdown sets its value, shows one set from outside, and is disabled with
+ * its row; an icon choice draws the icon in place of the label and keeps the
+ * label as its name.
+ */
+test("a choice as a dropdown or as icons", async ({ page }) => {
+  const experiment = await openKit(page, { idle: false })
+  await experiment.api(({ api }) => {
+    api.pause(true)
+    api.panel(true)
+  })
+  const select = page
+    .locator("#ui .panel .row", { has: page.locator(".label", { hasText: /^pick$/ }) })
+    .locator("select")
+  // The property, not toBeDisabled: that also reads the row's aria-disabled, which is set either way.
+  const disabled = () => select.evaluate((element: HTMLSelectElement) => element.disabled)
+  expect(await disabled(), "an inert dropdown still takes a choice").toBe(true)
+  await experiment.api(({ api }) => api.set({ flag: true } as never))
+  expect(await disabled()).toBe(false)
+  await select.selectOption("a much longer option")
+  expect((await settings(page)).pick, "the dropdown did not set its value").toBe("a much longer option")
+  await experiment.api(({ api }) => api.set({ pick: "b" } as never))
+  await expect(select, "the dropdown does not show a value set from outside").toHaveValue("b")
+
+  const rise = page
+    .locator("#ui .panel .row", { has: page.locator(".label", { hasText: /^wave$/ }) })
+    .getByRole("button", { name: "rise" })
+  await expect(rise.locator("canvas[data-wave='rise']"), "the icon is not drawn").toHaveCount(1)
+  await expect(rise, "an icon button also prints its label").toHaveText("")
+  // Hovering shows the row's hint everywhere else, so the icon has to name itself.
+  await expect(rise, "hovering an icon does not name it").toHaveAttribute("title", "rise")
+  // The page's own bare `canvas` rule (fixed, full-screen) must not reach the icon.
+  const [icon, box] = [await rise.locator("canvas").boundingBox(), await rise.boundingBox()]
+  expect(
+    icon!.x >= box!.x && icon!.y >= box!.y && icon!.x + icon!.width <= box!.x + box!.width,
+    "the icon escaped its button",
+  ).toBe(true)
+  await rise.click()
+  expect((await settings(page)).wave).toBe("rise")
+  await expect(rise).toHaveAttribute("data-active", "true")
+})
+
+/**
  * **A set refuses its last removal, and says so.** `least` is one rule in one
  * place instead of every reader having an opinion about an empty set; the
  * buttons that cannot be the one to empty it carry `data-locked`, because a

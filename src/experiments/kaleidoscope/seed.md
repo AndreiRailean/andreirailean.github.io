@@ -149,6 +149,71 @@ Said once the join was sealed.
 > mirror" is where the paint goes to the end of the segment but can't quite
 > fill it.
 
+## 2026-12-05 — out of lockstep, oscillators first
+
+Said when the next steps were offered: old mirrors favouring the centre, a
+one-way sweep, rules of its own for the moving layer.
+
+> I'm ok with old mirror as is. Giving central bias to old mirror requires a
+> setting and I feel that invites another layer with controls instead of just
+> hardcoded preference. We can get back to it later.
+> I think once first reusable oscillators are in they'll change the approach
+> to many things, so even the questions of a one-way sweep become an
+> oscillator.
+> The rules for moving layer is an interesting offer. I was looking at the
+> screen and was feeling that it's too much "in lockstep" and was wishing
+> that it had different timings of things. Maybe that's just a natural
+> consequence of so many things moving that it ends up feeling like a grid
+> and a click are in play. Or maybe if some things were growing slower than
+> others it would make it feel a lot more varied. Probably another use for an
+> oscillator.
+
+## 2026-12-05 — oscillators as a source for a control
+
+> I'm happy to try building an oscillator here and not worry about what it
+> breaks.
+> i don't think we can have an oscillator section and a control could either
+> use a slider to set a value or it could pick one of the oscillators and
+> somehow peg the the oscillation to the values. whether an oscillation
+> applies to a line while it is alive, i.e. it changes speed as it moves or if
+> it is used to pick a line thickness for the next iteration, is something to
+> try. whether every control can be oscillated or only a select few.
+
+## 2026-12-05 — out of lockstep, and every sweep an oscillator
+
+Said after driving the first oscillators, with growth speed on one.
+
+> i do like the timing oscillator. things now grow at different speeds and it
+> doesn't have the same lockstep feeling anymore.
+>
+> did you implement an oscillator in all places i initially called out as
+> being or needing an oscillator. i think all sweeps were thought of that
+> way.
+
+## 2026-12-05 — a more organic flow
+
+Said after driving every sweep on an oscillator.
+
+> oscillators make for more organic flow. for example now stars that reduce
+> in size often overtake one another. and the colour seems to be more organic
+> in it's distribution.
+
+## 2026-12-05 — a colour that changes through a line's life
+
+Said of lines under a per-line hue oscillator, which take a new colour each
+time they carry on past a turning point.
+
+> ah, so the moving line can now change its colour. that's nice. i didn't
+> notice that before. i thought hue assignment was for the lifetime of the
+> line. looks like moving lines change their colour throughout their life
+
+## 2026-12-05 — drift, not jump
+
+Said of the same lines, whose colour and width jumped at each turning point.
+
+> i think we'd be better off gradually changing colour and thickness than
+> jumping between them.
+
 ## Open questions
 
 Questions the build could not answer by itself. Each is left as a setting or
@@ -199,3 +264,10 @@ a preset rather than decided.
   by chance, a gap and a wear oscillator. Andrei saw the seam at its best in
   the central star; a share that favoured roots planted at the centre, or a
   thread that frayed by distance from it, would aim it there; not built.
+- **Which controls can follow an oscillator.** Growth speed, the width band
+  and the hue sweep, each read live or at birth; and every sweep: the two
+  tone swings, old mirrors' wear, and the moving layer's slide and sweep.
+  The swing gates are still their own square waves, since a gate that holds
+  a swing has to add up its open time. Whether every control should, and
+  how one that decides what grows (segments, step) would follow one without
+  regrowing the drawing, is open.

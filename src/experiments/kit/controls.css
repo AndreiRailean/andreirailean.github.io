@@ -455,6 +455,13 @@ html[data-idle="true"] #ui > * {
 }
 
 #ui .mode.glyph canvas {
+  /* A piece page styles its own canvas with a bare `canvas` rule, fixed and
+     full-screen, and that rule reaches an icon too: psyxels' marks sat
+     stacked in the page's corner with their buttons empty, and kaleidoscope's
+     shapes covered the page and took its clicks. */
+  position: static;
+  width: auto;
+  height: auto;
   display: block;
   /* Dimmed rather than hidden when unchosen: the row is the whole vocabulary,
      and which marks are *not* in a scene is half of what it says. */
@@ -473,6 +480,37 @@ html[data-idle="true"] #ui > * {
 
 #ui .mode.glyph[data-locked="true"] canvas {
   opacity: 0.75;
+}
+
+/* --- a dropdown --------------------------------------------------------- */
+
+/* A choice drawn as one control, for a choice repeated down the panel whose
+   options are uneven in length. A chip like the text field, so it sits among
+   the buttons; as wide as its widest option rather than the whole column, so
+   a run of them lines up at the left like the buttons above and below. */
+#ui select.select {
+  grid-column: 2 / span 2;
+  justify-self: start;
+  min-width: 0;
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--ui-text, inherit);
+  background: var(--ui-chip, rgb(10 12 22 / 74%));
+  border: 1px solid var(--ui-edge, rgb(255 255 255 / 12%));
+  border-radius: 0.3rem;
+  outline: none;
+  cursor: pointer;
+}
+
+#ui select.select:hover,
+#ui select.select:focus {
+  border-color: var(--ui-edge-hover, rgb(255 255 255 / 30%));
+}
+
+#ui .row[data-inert="true"] select {
+  cursor: default;
 }
 
 /* --- a line of text ----------------------------------------------------- */

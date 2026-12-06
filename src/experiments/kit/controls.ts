@@ -111,17 +111,25 @@ export type RangeControl<K> = Numeric & {
   format: (from: number, to: number) => string
 }
 
-/** One of a fixed set, as a row of buttons. */
+/** One of a fixed set, as a row of buttons, or a dropdown under `select`. */
 export type ChoiceControl<K> = Shared & {
   kind: "choice"
   key: K
-  options: { value: string; label: string }[]
+  /** An `icon` stands in for the label on its button, as a set's does; `label` stays its accessible name. */
+  options: { value: string; label: string; icon?: () => Node }[]
   /**
    * Lay the options one per line instead of in a row. For options described in
    * a phrase rather than named in a word: four phrases in a row wrapped each
    * button to four lines and ran off the panel (hexgrid's fade in and out).
    */
   stacked?: true
+  /**
+   * Draw the options as one dropdown instead of a row of buttons. For a choice
+   * repeated down the panel whose options are uneven in length: as buttons,
+   * kaleidoscope's "colour by, osc 1, osc 2, osc 3" wrapped its first option
+   * to two lines and every row like it looked different from the next.
+   */
+  select?: true
 }
 
 /**
@@ -501,6 +509,21 @@ function button(label: string, className = ""): HTMLButtonElement {
   return element
 }
 
+/**
+ * A choice's or a set's button: its label, or its icon in place of the label.
+ * The shape is then the label, so the name reaches a screen reader as
+ * `aria-label` and a pointer as `title`, since the row's own title shows only
+ * the hint.
+ */
+function optionButton(option: { label: string; icon?: () => Node }): HTMLButtonElement {
+  if (!option.icon) return button(option.label, "mode")
+  const element = button("", "mode glyph")
+  element.append(option.icon())
+  element.setAttribute("aria-label", option.label)
+  element.title = option.label
+  return element
+}
+
 export function createControls<S extends object>(options: Options<S>): Controls<S> {
   const {
     root,
@@ -720,6 +743,7 @@ export function createControls<S extends object>(options: Options<S>): Controls<
   const spans = new Map<string, HTMLElement>()
   const valueLabels = new Map<string, HTMLElement>()
   const choiceButtons = new Map<string, Map<string, HTMLButtonElement>>()
+  const choiceSelects = new Map<string, HTMLSelectElement>()
   const toggleButtons = new Map<string, [HTMLButtonElement, HTMLButtonElement]>()
   const setButtons = new Map<string, Map<string, HTMLButtonElement>>()
   const textInputs = new Map<string, HTMLInputElement>()
@@ -891,13 +915,7 @@ export function createControls<S extends object>(options: Options<S>): Controls<
       const byValue = new Map<string, HTMLButtonElement>()
 
       for (const option of control.options) {
-        const element = button(option.icon ? "" : option.label, option.icon ? "mode glyph" : "mode")
-        if (option.icon) {
-          element.append(option.icon())
-          // The shape is the label, so the name has to reach a screen reader
-          // some other way.
-          element.setAttribute("aria-label", option.label)
-        }
+        const element = optionButton(option)
         element.addEventListener("click", () => {
           const held = new Set(chosenOf(control.key))
           if (held.has(option.value)) held.delete(option.value)
@@ -933,6 +951,24 @@ export function createControls<S extends object>(options: Options<S>): Controls<
       return row
     }
 
+    if (control.kind === "choice" && control.select) {
+      const select = document.createElement("select")
+      select.className = "select"
+      select.setAttribute("aria-label", control.label)
+      for (const option of control.options) {
+        const element = document.createElement("option")
+        element.value = option.value
+        element.textContent = option.label
+        select.append(element)
+      }
+      select.addEventListener("change", () =>
+        apply(normalize({ ...current, [control.key]: select.value }, control.key)),
+      )
+      choiceSelects.set(control.key, select)
+      row.append(label, select)
+      return row
+    }
+
     if (control.kind === "choice" || control.kind === "toggle") {
       const group = document.createElement("div")
       group.className = control.kind === "choice" && control.stacked ? "modes stacked" : "modes"
@@ -940,7 +976,7 @@ export function createControls<S extends object>(options: Options<S>): Controls<
       if (control.kind === "choice") {
         const byValue = new Map<string, HTMLButtonElement>()
         for (const option of control.options) {
-          const element = button(option.label, "mode")
+          const element = optionButton(option)
           element.addEventListener("click", () =>
             apply(normalize({ ...current, [control.key]: option.value }, control.key)),
           )
@@ -993,7 +1029,9 @@ export function createControls<S extends object>(options: Options<S>): Controls<
       const inert = underOff || (control.inert ? control.inert(current as never) : false)
       row.dataset.inert = String(inert)
       row.setAttribute("aria-disabled", String(inert))
-      for (const input of row.querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, button")) {
+      for (const input of row.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement>(
+        "input, button, select",
+      )) {
         input.disabled = inert
       }
     }
@@ -1009,6 +1047,8 @@ export function createControls<S extends object>(options: Options<S>): Controls<
       }
 
       if (control.kind === "choice") {
+        const select = choiceSelects.get(control.key)
+        if (select && select.value !== String(current[control.key])) select.value = String(current[control.key])
         const byValue = choiceButtons.get(control.key)
         if (byValue) {
           for (const [value, element] of byValue) element.dataset.active = String(value === current[control.key])

@@ -38,7 +38,15 @@
 import { context2d, fitCanvas } from "@/experiments/simulation/canvas"
 import { steadyLoop } from "@/experiments/simulation/loop"
 import { hashSeed, makeRng, type Rng } from "@/experiments/random"
-import { CLOCK_RATE, HOLD_FOREVER, needsRegrow, type Settings } from "@/experiments/kaleidoscope/settings"
+import { between, oscValue, shortestPeriod, type Osc } from "@/experiments/kaleidoscope/oscillator"
+import {
+  CLOCK_RATE,
+  HOLD_FOREVER,
+  needsRegrow,
+  perOf,
+  type Route,
+  type Settings,
+} from "@/experiments/kaleidoscope/settings"
 
 /** One growth step, in seconds of scene. */
 export const TICK = 1 / 60
@@ -121,6 +129,8 @@ type Family = {
   root: { x: number; y: number; wall: number | null }
   /** Scene seconds at its birth: how long a moving family has slid one way. */
   at: number
+  /** How fast its clock runs against the growth's this tick: 1 unless growth speed follows an oscillator. */
+  rate: number
 }
 
 /**
@@ -138,7 +148,7 @@ const STRAIGHT: Shape = { bend: 0, curve: 0, aim: null, drift: 0 }
 /** A line bending by its curl alone, from straight off where it starts. */
 const curled = (drift: number): Shape => ({ bend: 0, curve: drift, aim: null, drift })
 
-type Line = {
+export type Line = {
   x: number
   y: number
   dx: number
@@ -167,6 +177,15 @@ type Line = {
   family: Family
   /** Decisions this line's ancestry has taken. */
   depth: number
+  /**
+   * The line's own identity for a per-line oscillator, and the scene seconds
+   * it was born at for one read at birth. A piece that carries the line on,
+   * or bends it, takes both from the piece before: hashed from the piece's
+   * own depth or start, the copy changed at every joint, and a per-line hue
+   * stepped 13 times in 20 s on `the dome`.
+   */
+  self: number
+  bornAt: number
   /** Which of `WIDTHS` widths it takes: 0 is `width`, the last `widest`. */
   thick: number
   alive: boolean
@@ -987,6 +1006,8 @@ export function createGrowth(initial: Settings, selfOnly = false) {
       t: now,
       family,
       depth,
+      self: hashSeed(depth, k + 512, Math.round(family.clock * 1e6)),
+      bornAt: now,
       thick: Math.floor(family.widths() * WIDTHS),
       alive: true,
       gone: false,
@@ -1035,11 +1056,20 @@ export function createGrowth(initial: Settings, selfOnly = false) {
       shape,
     )
     const link = lines[next]!
-    link.thick = line.thick
+    continues(link, line)
+    // Its age too, so colour by age has no joint either.
+    link.t = line.t
     link.next = line.next - line.len
     link.born = line.born + line.len
     line.head = link.tail ? [link.tail] : null
     return next
+  }
+
+  /** `link` goes on as `line`: its width, and its own copy of any oscillator, read at the same birth. */
+  function continues(link: Line, line: Line) {
+    link.thick = line.thick
+    link.self = line.self
+    link.bornAt = line.bornAt
   }
 
   /** The largest whole number of angles a line may run off the middle and still grow outward. */
@@ -1144,6 +1174,7 @@ export function createGrowth(initial: Settings, selfOnly = false) {
       tips: 0,
       root: { x: 0, y: 0, wall: null },
       at: 0,
+      rate: 1,
     }))
     for (const family of families) if (family.timer === 0) birth(family)
   }
@@ -1349,9 +1380,9 @@ export function createGrowth(initial: Settings, selfOnly = false) {
         line.jy = tipY
       } else {
         end(line, "turn")
-        // A bend: one line changing direction, so one width, mitred.
+        // A bend: one line changing direction, so one width and one copy, mitred.
         const child = lines[turned]!
-        child.thick = line.thick
+        continues(child, line)
         line.head = child.tail ? [child.tail] : null
       }
       return
@@ -1398,7 +1429,7 @@ export function createGrowth(initial: Settings, selfOnly = false) {
       let line = lines[index]!
       if (!line.alive) continue
       // What is left of this tick's growth, carried from a rounded corner to the line beyond it.
-      let budget = d0
+      let budget = d0 * line.family.rate
       for (let hops = 0; ; hops++) {
         const d = Math.min(budget, line.next - line.len, line.stop - line.len)
         if (d > 0) {
@@ -1456,11 +1487,25 @@ export function createGrowth(initial: Settings, selfOnly = false) {
     family.timer = settings.cycle === "each" ? family.rng() * REBIRTH : 0
   }
 
+  /**
+   * A family's clock rate under an oscillating growth speed: the speed the
+   * oscillator gives, between the slider and `speedTo`, over the slider's.
+   * Read now, or at the family's birth.
+   */
+  function rateOf(family: Family) {
+    const osc = oscOf(settings, "speedBy")
+    if (!osc) return 1
+    const key = osc.voice === "scene" ? 0 : hashSeed(settings.seed, family.slot, family.births, 0x5bd)
+    const v = oscValue(osc, key, settings.speedWhen === "birth" ? family.at : now)
+    return between(settings.speed, settings.speedTo, v, true) / settings.speed
+  }
+
   function tick() {
     const d0 = (settings.speed / 100) * TICK
     const forever = settings.hold >= HOLD_FOREVER
     const each = settings.cycle === "each"
     now += TICK
+    for (const family of families) family.rate = rateOf(family)
 
     // Together, a family undrawn first waits for the rest, so all are born at once again.
     if (each) {
@@ -1475,16 +1520,16 @@ export function createGrowth(initial: Settings, selfOnly = false) {
 
     for (const family of families) {
       if (family.state === "grow") {
-        family.clock += d0
+        family.clock += d0 * family.rate
         if (family.tips <= 0) {
           family.state = "hold"
           family.timer = 0
         }
       } else if (family.state === "hold" && each && !forever) {
-        family.timer += TICK
+        family.timer += TICK * family.rate
         if (family.timer >= settings.hold) family.state = "undraw"
       } else if (family.state === "undraw") {
-        family.undrawn += d0 * UNDRAW_RATE
+        family.undrawn += d0 * UNDRAW_RATE * family.rate
         if (family.undrawn >= family.clock) retire(family)
       }
     }
@@ -1579,6 +1624,7 @@ export function createGrowth(initial: Settings, selfOnly = false) {
     now: () => now,
     /** The clock to the instant, ticks and the part of one owed, for what is drawn as it moves between ticks. */
     exact: () => now + owed,
+    seed: () => settings.seed,
   }
 }
 
@@ -1600,7 +1646,61 @@ function movingOf(settings: Settings): Settings {
 
 /** The ground's own settings: the same rules on a seed of its own, growing at its own pace. */
 function groundOf(settings: Settings): Settings {
-  return { ...settings, seed: hashSeed(settings.seed, 0x6a0d) % 1_000_000, speed: settings.speed * settings.groundPace }
+  return {
+    ...settings,
+    seed: hashSeed(settings.seed, 0x6a0d) % 1_000_000,
+    speed: settings.speed * settings.groundPace,
+    // Its paint opens cut ends at the growth's one speed; it keeps that.
+    speedBy: "slider",
+  }
+}
+
+/**
+ * What a shade is divided by to place it along the sweep, 0 to 1. By depth
+ * the scale runs to `life`: a line ended by its life is drawn at that depth,
+ * one past the last it grew at. By family the moving layer shares the lines'
+ * scale, moving family n coloured as root n, and widens it only when it has
+ * more families than there are roots, so none wraps round past the sweep.
+ */
+/** The oscillator a control follows, or null when it follows its slider. */
+export function oscOf(settings: Settings, route: Route): Osc | null {
+  const source = settings[route]
+  if (source === "slider") return null
+  const n = source === "osc1" ? 1 : source === "osc2" ? 2 : 3
+  return {
+    shape: settings[`osc${n}Shape`],
+    period: settings[`osc${n}Period`],
+    spread: settings[`osc${n}Spread`],
+    // How many copies is the control's to say, not the oscillator's: one
+    // oscillator can run per line for one control and per root for another.
+    voice: settings[perOf(route)],
+  }
+}
+
+/** A line's key for an oscillator: one for the scene, its family's, or its own. */
+export function voiceKey(osc: Osc | null, seed: number, line: Line) {
+  if (!osc || osc.voice === "scene") return 0
+  const family = familyKey(seed, line.family.slot, line.family.births)
+  return osc.voice === "root" ? family : hashSeed(family, line.self)
+}
+
+/** A family's key for an oscillator, from its slot and birth: also a straight ground line's, which is its own family. */
+const familyKey = (seed: number, slot: number, births: number) => hashSeed(seed, slot, births, 0x5bd)
+
+/** Whether copies are coloured by copy: not while an oscillator places the hue instead. */
+const byCopyOf = (settings: Settings) => settings.colourBy === "copy" && settings.hueBy === "slider"
+
+/** An oscillator's value for a line: at the moment it was born, or `now`. */
+function lineValue(osc: Osc, seed: number, line: Line, when: Settings["speedWhen"], now: number) {
+  return oscValue(osc, voiceKey(osc, seed, line), when === "birth" ? line.bornAt : now)
+}
+
+export function shadeScale(settings: Settings, movingLayer: boolean) {
+  return settings.colourBy === "depth"
+    ? Math.max(1, settings.life)
+    : settings.colourBy === "family"
+      ? Math.max(1, settings.roots, movingLayer ? settings.moving : 0)
+      : SHADES
 }
 
 /**
@@ -1661,8 +1761,11 @@ function swingOf(seed: number): Swing {
   return { odds: rng(), phase: rng(), gate: rng() }
 }
 
-/** How a layer swings: the settings for its oscillator and its gate. */
-type SwingRule = { depth: number; period: number; chance: number; gate: number }
+/**
+ * How a layer swings: the settings for its oscillator and its gate. `osc`, when
+ * the layer follows a shared oscillator, replaces the built-in sine of `period`.
+ */
+type SwingRule = { depth: number; period: number; chance: number; gate: number; osc: Osc | null }
 
 /**
  * How long a swing has run `t` seconds into a growth: all of it, or under a
@@ -1681,10 +1784,13 @@ function gated(t: number, period: number, phase: number) {
  * `depth` of itself and back once a period. A function of the time each
  * stretch grew, so a growth keeps its swing along its length as a ramp.
  */
-function swungTone(base: number, rule: SwingRule, swing: Swing, t: number) {
+function swungTone(base: number, rule: SwingRule, swing: Swing, t: number, key: number) {
   if (rule.depth <= 0 || swing.odds >= rule.chance) return base
   const run = gated(t, rule.gate, swing.gate)
-  return base * (1 - rule.depth * (0.5 - 0.5 * Math.cos(2 * Math.PI * (swing.phase + run / rule.period))))
+  const wave = rule.osc
+    ? oscValue(rule.osc, key, run)
+    : 0.5 - 0.5 * Math.cos(2 * Math.PI * (swing.phase + run / rule.period))
+  return base * (1 - rule.depth * wave)
 }
 
 /** The part of a convex polygon where `inside` is at least 0 (Sutherland–Hodgman, one edge). */
@@ -1790,6 +1896,12 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
   const straight = () => settings.groundForm === "straight"
   /** One straight ground line per slot, each started again somewhere new once it has crossed. */
   let strokes: Stroke[] = []
+  /**
+   * The straight ground's clock, in scene seconds since it started afresh.
+   * Under straight the ground growth never advances, so its clock stood still:
+   * a live hue never moved and one read at birth slid with each stroke's age.
+   */
+  let strokeClock = 0
 
   function size() {
     ;({ width, height, dpr } = fitCanvas(canvas))
@@ -1821,12 +1933,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     groundR = want
   }
 
-  const shadeOf = (shade: number) =>
-    settings.colourBy === "depth"
-      ? shade / Math.max(1, settings.life - 1)
-      : settings.colourBy === "family"
-        ? shade / Math.max(1, settings.roots)
-        : shade / SHADES
+  const shadeOf = (of: Growth, shade: number) => shade / shadeScale(settings, of === moving)
   /** The look of the ground's black paint, apart from every colour along the sweep. */
   const BLACK = -1
   /**
@@ -1850,12 +1957,14 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     period: settings.lineSwingPeriod,
     chance: settings.lineSwingChance,
     gate: settings.lineGate,
+    osc: oscOf(settings, "lineSwingBy"),
   })
   const groundRule = (): SwingRule => ({
     depth: settings.groundSwing,
     period: settings.groundSwingPeriod,
     chance: settings.groundSwingChance,
     gate: settings.groundGate,
+    osc: oscOf(settings, "groundSwingBy"),
   })
   /**
    * A family's oscillator, one per birth: every line in a family shares it,
@@ -1866,12 +1975,26 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
   /** Seconds into its family's life a point `s` along a line grew: time is distance, at `speed`. */
   const grewAt = (line: Line, s: number, speed: number) => (line.born + s) / (speed / 100)
 
+  /**
+   * A hue oscillator's value cut to the sweep's shades, so lines still share
+   * a few colours and a frame a few fills. Read live, a line's colour moves,
+   * and 24 shades of a wide sweep step by 8° at a time; there it is cut by
+   * the degree instead, so it fades.
+   */
+  const hueStep = (value: number) => {
+    const steps = settings.hueWhen === "live" ? Math.max(SHADES, Math.round(settings.hues)) : SHADES
+    return Math.round(value * steps) / steps
+  }
+
   /** Where along the sweep a line is coloured, or BLACK. */
   function shadeAt(of: Growth, line: Line, painted: boolean) {
     const { colourBy } = settings
     if (painted && paintsBlack(line)) return BLACK
+    const hueOsc = oscOf(settings, "hueBy")
+    if (hueOsc && settings.tint > 0) return hueStep(lineValue(hueOsc, of.seed(), line, settings.hueWhen, of.now()))
     if (!(settings.tint > 0 && colourBy !== "copy")) return 0
     return shadeOf(
+      of,
       colourBy === "depth"
         ? line.depth
         : colourBy === "family"
@@ -1926,7 +2049,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
   ) {
     const entries = [...looks.values()]
     const colours = entries.map((look) => (look.at === BLACK ? "#000" : colour(look.at, look.tone)))
-    const byCopy = settings.colourBy === "copy"
+    const byCopy = byCopyOf(settings)
     for (let g = 0; g < group.length; g++) {
       place(group[g]!)
       for (let i = 0; i < entries.length; i++) {
@@ -1959,12 +2082,14 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     const { seed, speed } = groundOf(settings)
     const deepest = settings.mirrorGap / 2 / R
     const period = settings.mirrorWear
+    const osc = oscOf(settings, "mirrorWearBy")
     return {
       short: (line, _cut, body) => {
         if (!isOldMirror(line.family)) return 0
+        const t = grewAt(line, body === 1 ? 0 : line.len, speed)
+        if (osc) return deepest * oscValue(osc, voiceKey(osc, seed, line), t)
         if (period <= 0) return deepest
         const phase = familySwing(line.family, seed, 0x01d3).phase
-        const t = grewAt(line, body === 1 ? 0 : line.len, speed)
         return deepest * (0.5 - 0.5 * Math.cos(2 * Math.PI * (phase + t / period)))
       },
       fray: (cut, at) => fray(at, seed ^ Math.round(Math.atan2(Math.abs(cut.uy), Math.abs(cut.ux)) * 4096)),
@@ -2037,7 +2162,13 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     const { seed, speed } = groundOf(settings)
     // Each stretch takes the tone of the moment it grew.
     const toneOf = (line: Line) =>
-      swungTone(settings.groundTone, rule, familySwing(line.family, seed, 0x6a51), grewAt(line, line.len, speed))
+      swungTone(
+        settings.groundTone,
+        rule,
+        familySwing(line.family, seed, 0x6a51),
+        grewAt(line, line.len, speed),
+        voiceKey(rule.osc, seed, line),
+      )
     if (grown.size > 0)
       fillCopies(
         brush,
@@ -2060,7 +2191,8 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     const cy = y1 - y0
     const chord = cx * cx + cy * cy
     // Enough stops for the ramp: sixteen a swing, at most 64.
-    const swingLength = (speed / 100) * rule.period
+    const swingLength = (speed / 100) * (rule.osc ? shortestPeriod(rule.osc) : rule.period)
+    const key = voiceKey(rule.osc, seed, line)
     const n = Math.max(1, Math.min(64, Math.ceil((line.len / swingLength) * 16)))
     const stops: [number, number][] = []
     const along: number[] = []
@@ -2072,7 +2204,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
       const [px, py] = pointAt(line, s)
       const f = chord > 1e-12 ? Math.min(1, Math.max(last, ((px - x0) * cx + (py - y0) * cy) / chord)) : 0
       last = f
-      const tone = swungTone(1, rule, swing, grewAt(line, s, speed))
+      const tone = swungTone(1, rule, swing, grewAt(line, s, speed), key)
       lo = Math.min(lo, tone)
       hi = Math.max(hi, tone)
       stops.push([f, tone])
@@ -2131,7 +2263,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
   function fillSwung(list: [Line, Ramp][], half: (line: Line) => number, placeLine: (m: Map2) => void) {
     if (list.length === 0) return 0
     const group = growth.group()
-    const byCopy = settings.colourBy === "copy"
+    const byCopy = byCopyOf(settings)
     for (const [line, { x0, y0, x1, y1, stops }] of list) {
       const path = new Path2D()
       outline(path, line, visibleFrom(line), half(line), half)
@@ -2219,11 +2351,14 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     }
     // A wedge this wide always has a line across it; this only guards the loop.
     made ??= { x: 0, y: 0, ux: 1, uy: 0, length: 1 }
+    // Drawn whatever colours it, so colour by moves no line's start: it used to
+    // skip this draw for age and copy and so shift every delay after it.
+    const pick = rng()
     const at =
       settings.colourBy === "age"
-        ? (Math.floor((ground.now() / AGE_SPAN) * SHADES) % SHADES) / SHADES
+        ? (Math.floor((strokeClock / AGE_SPAN) * SHADES) % SHADES) / SHADES
         : settings.tint > 0 && settings.colourBy !== "copy"
-          ? rng()
+          ? pick
           : 0
     return {
       slot,
@@ -2241,6 +2376,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
 
   function advanceStrokes(seconds: number) {
     const speed = groundOf(settings).speed / 100
+    strokeClock += seconds
     for (const stroke of strokes) {
       if (stroke.grown >= 0) stroke.age += seconds
       stroke.grown = Math.min(stroke.length, stroke.grown + speed * seconds)
@@ -2264,6 +2400,16 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     const e1y = Math.sin(a1)
     const seam = 1 / R
     const rule = groundRule()
+    const groundSeed = groundOf(settings).seed
+    const hueOsc = settings.tint > 0 ? oscOf(settings, "hueBy") : null
+    const now = strokeClock
+    // Its place on the sweep: chosen at its birth, or by the hue oscillator in place of colour by.
+    const strokeShade = (stroke: Stroke) => {
+      if (!hueOsc) return stroke.at
+      const key = hueOsc.voice === "scene" ? 0 : familyKey(groundSeed, stroke.slot, stroke.births)
+      const t = settings.hueWhen === "birth" ? now - stroke.age : now
+      return hueStep(oscValue(hueOsc, key, t))
+    }
     const looks = new Map<string, Look>()
     for (let i = 0; i < strokes.length; i++) {
       const stroke = strokes[i]!
@@ -2278,8 +2424,9 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
         poly = clipBy(poly, (px, py) => cross(px, py, e1x, e1y) + seam)
         if (poly.length >= 3) {
           const black = stroke.black < settings.groundBlack
-          const tone = black ? 1 : swungTone(settings.groundTone, rule, stroke.swing, stroke.age)
-          addLook(looks, black ? BLACK : stroke.at, tone, (path) => {
+          const key = rule.osc && rule.osc.voice !== "scene" ? familyKey(groundSeed, stroke.slot, stroke.births) : 0
+          const tone = black ? 1 : swungTone(settings.groundTone, rule, stroke.swing, stroke.age, key)
+          addLook(looks, black ? BLACK : strokeShade(stroke), tone, (path) => {
             path.moveTo(...poly[0]!)
             for (let k = 1; k < poly.length; k++) path.lineTo(...poly[k]!)
             path.closePath()
@@ -2306,12 +2453,16 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
   }
 
   /** A line's half-width in scene units, spaced evenly in ratio, not in pixels, between the ends. */
-  const lineHalf = (R: number) => {
+  const lineHalf = (R: number, of: Growth) => {
     const ratio = settings.widest / settings.width
+    const osc = oscOf(settings, "widthBy")
+    const seed = of.seed()
+    const now = of.now()
+    // Without an oscillator a line takes one of `WIDTHS` widths by chance; with one, where the oscillator is.
+    const place = (line: Line) =>
+      osc ? lineValue(osc, seed, line, settings.widthWhen, now) : line.thick / (WIDTHS - 1)
     return (line: Line) =>
-      Math.max(MIN_WIDTH, settings.width * ratio ** (line.thick / (WIDTHS - 1)) * (1 - settings.taper) ** line.depth) /
-      R /
-      2
+      Math.max(MIN_WIDTH, settings.width * ratio ** place(line) * (1 - settings.taper) ** line.depth) / R / 2
   }
 
   /**
@@ -2329,15 +2480,27 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
     const slidePhase = rng()
     const sweepPhase = rng()
     const { x, y, wall } = family.root
-    // To and fro in its own phase; or one way, slide's distance a period, since its birth.
     const way = settings.slideWay
+    const osc = oscOf(settings, "motionBy")
+    // Under an oscillator, each of slide and sweep on a key of its own, so they keep apart.
+    const key = osc && osc.voice !== "scene" ? familyKey(seed, family.slot, family.births) : 0
+    const slideAt = osc ? oscValue(osc, key, t) : 0
+    const sweepAt = osc ? oscValue(osc, hashSeed(key, 0x5e2), t) : 0
+    // To and fro in its own phase; or one way, slide's distance a period, since its birth.
+    // An oscillator's low and high are either end; one way, the root and the slide's distance from it.
     const slid =
       wall === null
         ? 0
-        : way === "both"
-          ? settings.slide * Math.sin(2 * Math.PI * (t / slidePeriod + slidePhase))
-          : ((way === "out" ? 1 : -1) * settings.slide * (t - family.at)) / slidePeriod
-    const turned = settings.sweep * DEG * Math.sin(2 * Math.PI * (t / sweepPeriod + sweepPhase))
+        : osc
+          ? way === "both"
+            ? settings.slide * (2 * slideAt - 1)
+            : (way === "out" ? 1 : -1) * settings.slide * slideAt
+          : way === "both"
+            ? settings.slide * Math.sin(2 * Math.PI * (t / slidePeriod + slidePhase))
+            : ((way === "out" ? 1 : -1) * settings.slide * (t - family.at)) / slidePeriod
+    const turned = osc
+      ? settings.sweep * DEG * (2 * sweepAt - 1)
+      : settings.sweep * DEG * Math.sin(2 * Math.PI * (t / sweepPeriod + sweepPhase))
     const c = Math.cos(turned)
     const s = Math.sin(turned)
     const ex = wall === null ? 0 : Math.cos(wall)
@@ -2376,7 +2539,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
       if (!list) byFamily.set(line.family, (list = []))
       list.push(line)
     }
-    const byCopy = settings.colourBy === "copy"
+    const byCopy = byCopyOf(settings)
     const parts: {
       f: ReturnType<typeof motionOf>
       looks: Look[]
@@ -2494,8 +2657,8 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
 
     const cs = Math.cos(turn) * R * dpr
     const sn = Math.sin(turn) * R * dpr
-    const half = lineHalf(R)
-    const movingFills = movingOn() ? drawMoving(R, half, cs, sn, ox, oy) : 0
+    const half = lineHalf(R, growth)
+    const movingFills = movingOn() ? drawMoving(R, lineHalf(R, moving), cs, sn, ox, oy) : 0
     if (!movingOn()) motion = { families: 0, slid: 0, out: 0, in: 0, swept: 0 }
     const lines = growth.lines()
     const rule = lineRule()
@@ -2662,6 +2825,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
       if (groundOn() && (reformed || before.ground === 0 || (straight() ? recut : regrew))) {
         if (!regrew) ground.regrow()
         strokes = []
+        strokeClock = 0
         wipe()
       }
       loop.repaint()
@@ -2687,6 +2851,7 @@ export function createKaleidoscope(canvas: HTMLCanvasElement, initial: Settings)
       moving.regrow()
       ground.regrow()
       strokes = []
+      strokeClock = 0
       wipe()
       loop.repaint()
     },
