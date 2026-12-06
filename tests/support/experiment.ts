@@ -184,42 +184,70 @@ export const test = base.extend<{ problems: string[]; noAnalytics: string[] }>({
       // in and out mid-load, so six of its and theme.spec.ts's twenty tests
       // failed on loads nobody wanted any more.
       //
-      // The abort arrives *before* the frame's `framenavigated` or
-      // `framedetached`, so it cannot be judged when it arrives. It is
-      // reported at once, as any failure is, and withdrawn if the frame that
-      // asked for it then moves on: navigates to a later document than the
-      // one that made the request, or is removed. An abort on a page that
-      // stays, the case that means something broke, is never withdrawn.
-      const documents = new WeakMap<Frame, number>()
-      const issuedIn = new WeakMap<Request, number>()
-      const pending: { problem: string; frame: Frame; issued: number }[] = []
-      const withdraw = (leaving: (entry: (typeof pending)[number]) => boolean) => {
-        for (const entry of pending.filter(leaving)) {
+      // So each request is tagged with the document that asked for it, and an
+      // abort is excused once its frame has started navigating past that
+      // document, or has been removed:
+      //
+      // - "Navigating" means a navigation *request*. `framenavigated` also
+      //   fires for `replaceState`, `pushState` and hash changes, which the kit
+      //   and the wall make on every change without leaving the page.
+      // - A document is the one in place until a navigation commits or fails.
+      //   The old one keeps running, and asking for things, after the
+      //   navigation request has gone out (the index's sky did, in 2 of 10
+      //   runs), and those loads are cancelled with it.
+      // - A child frame's navigation request arrives just *after* the abort it
+      //   causes, so an abort with no cause yet is reported, and withdrawn if
+      //   its frame starts a navigation or is removed within `LEAVING_MS`.
+      //   Anything later is unrelated, and the abort stays a problem.
+      const LEAVING_MS = 1_000
+      const started = new WeakMap<Frame, number>()
+      const settled = new WeakMap<Frame, number>()
+      const documentOf = new WeakMap<Request, number>()
+      const pending: { problem: string; frame: Frame; document: number; at: number }[] = []
+      const withdraw = (frame: Frame, leaving: (document: number) => boolean) => {
+        const now = Date.now()
+        for (const entry of pending.filter(
+          (e) => e.frame === frame && now - e.at <= LEAVING_MS && leaving(e.document),
+        )) {
           pending.splice(pending.indexOf(entry), 1)
           const at = problems.indexOf(entry.problem)
           if (at >= 0) problems.splice(at, 1)
         }
       }
+      const settle = (frame: Frame) => {
+        if ((settled.get(frame) ?? 0) < (started.get(frame) ?? 0)) settled.set(frame, (settled.get(frame) ?? 0) + 1)
+      }
       page.on("request", (request) => {
         const frame = frameOf(request)
-        if (frame) issuedIn.set(request, documents.get(frame) ?? 0)
+        if (!frame) return
+        if (!request.isNavigationRequest()) {
+          documentOf.set(request, settled.get(frame) ?? 0)
+          return
+        }
+        // A redirect is the same navigation, so it starts no new document.
+        if (!request.redirectedFrom()) started.set(frame, (started.get(frame) ?? 0) + 1)
+        // A navigation request fetches the document it starts, so only a
+        // later navigation excuses it.
+        const fetching = started.get(frame) ?? 0
+        documentOf.set(request, fetching)
+        withdraw(frame, (document) => document < fetching)
       })
-      page.on("framenavigated", (frame) => {
-        const now = (documents.get(frame) ?? 0) + 1
-        documents.set(frame, now)
-        withdraw((entry) => entry.frame === frame && entry.issued < now)
-      })
-      page.on("framedetached", (frame) => withdraw((entry) => entry.frame === frame))
+      // Only a navigation that has started commits; a same-document one finds
+      // nothing outstanding and moves nothing.
+      page.on("framenavigated", settle)
+      page.on("framedetached", (frame) => withdraw(frame, () => true))
       page.on("requestfailed", (request) => {
         const errorText = request.failure()?.errorText ?? "unknown"
         const problem = `request failed: ${request.url()} (${errorText})`
         problems.push(problem)
         const frame = frameOf(request)
-        const issued = issuedIn.get(request)
-        if (errorText !== "net::ERR_ABORTED" || !frame || issued === undefined) return
-        // Already gone by the time the abort arrived: nothing to wait for.
-        if (frame.isDetached() || (documents.get(frame) ?? 0) > issued) problems.pop()
-        else pending.push({ problem, frame, issued })
+        const document = documentOf.get(request)
+        // A navigation that fails leaves the old document in place.
+        if (frame && request.isNavigationRequest()) settle(frame)
+        if (errorText !== "net::ERR_ABORTED" || !frame || document === undefined) return
+        // Already leaving by the time the abort arrived, as the main frame is.
+        if (frame.isDetached() || (started.get(frame) ?? 0) > document) problems.pop()
+        else pending.push({ problem, frame, document, at: Date.now() })
       })
 
       await use(problems)
