@@ -6,11 +6,12 @@ import { fileURLToPath } from "node:url"
 import eslint from "@eslint/js"
 import tseslint from "typescript-eslint"
 import eslintPluginAstro from "eslint-plugin-astro"
+import { defineConfig } from "eslint/config"
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
-export default tseslint.config(
+export default defineConfig(
   {
     ignores: [
       "dist/**/*",
