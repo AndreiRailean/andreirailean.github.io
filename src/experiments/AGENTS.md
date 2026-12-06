@@ -768,6 +768,13 @@ exercised in both directions:
   own loops for that reason. `random.ts` stays beside it rather than inside,
   because the showcase imports it by that path. See
   `docs/adr/20261018-the-scene-clock-moves-to-simulation.md`.
+- **Oscillators** moved out of kaleidoscope at the first piece, because
+  Andrei asked for them to be a base element (#363). The values are in
+  `oscillator.ts`, at the section level. The controls for a bank and its routes
+  are in `kit/oscillators.ts`, as factories over the existing control kinds. A
+  piece with something that oscillates and can be driven starts from these. It
+  keeps its own voices, keys and the rules for when a route is off. See
+  `docs/adr/20261206-the-oscillator-is-a-base-element.md`.
 - **Glows and hues** joined `simulation/` the same day: `radialSprite` and
   `ditherAlpha` in `sprite.ts` (Dangler, Flotsam, Embers, Hexgrid; Starry
   Night's dither), `wrapHue` in `colour.ts` (six pieces). Each piece keeps its
