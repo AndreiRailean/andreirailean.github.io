@@ -184,7 +184,7 @@ describe("committed runners", () => {
  * `pnpm run test:browser` leave `public/showcase/manifest.json` modified —
  * forbidden outright by `src/experiments/AGENTS.md` ("not `pnpm test`, which
  * must never write tracked files"), and in the one directory where a stray
- * modification is expensive to misread: a previous steward, seeing one, was on
+ * modification is expensive to misread: a previous keeper, seeing one, was on
  * the point of gitignoring the published pins. #163.
  *
  * That manifest is gone, and with it the unconditional write that caused it.

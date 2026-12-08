@@ -1,13 +1,13 @@
 # Triage Labels
 
-**This repo has one triage label, and it is `steward`.** If a skill tells you to
+**This repo has one triage label, and it is `keeper`.** If a skill tells you to
 apply a triage label, that is the only one that exists here.
 
 ```bash
-gh issue edit <n> --add-label steward
+gh issue edit <n> --add-label keeper
 ```
 
-`steward` means **in the steward's domain and available to pick up** — a state,
+`keeper` means **in the keeper's domain and available to pick up** — a state,
 not a subject. `docs/agents/issue-tracker.md` has the rules that go with it,
 including that removing it must leave a comment saying why.
 
@@ -54,6 +54,6 @@ this repo normally treats as the weak form.
 
 **What limits the damage is the shortness of the list.** The previous version
 failed because it named five labels, four of which nothing used — a claim with
-no consumer to break. One label, which the steward applies and reads constantly,
+no consumer to break. One label, which the keeper applies and reads constantly,
 is checked by being used every day. If this file ever grows a second name that
 nothing applies, that name is wrong until proven otherwise.

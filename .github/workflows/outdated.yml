@@ -1,9 +1,9 @@
 name: Dependency upgrade check
 
-# Monthly, because Andrei asked for it to be a steward task "on a regular basis
-# ... once a month is probably enough", and the steward has no clock of its own
+# Monthly, because Andrei asked for it to be a keeper task "on a regular basis
+# ... once a month is probably enough", and the keeper has no clock of its own
 # (`docs/adr/20260901-prompting-is-the-stewards-trigger.md`). So this is the
-# clock: it files the task as a `steward` issue, which the next steward finds in
+# clock: it files the task as a `keeper` issue, which the next keeper finds in
 # its queue. `scripts/outdated.ts` decides; `docs/agents/upgrading-dependencies.md`
 # is how to act on it.
 #
@@ -38,7 +38,7 @@ jobs:
       - name: Ask the registry
         run: node scripts/outdated.ts > upgrade.md
 
-      - name: File or update the steward issue
+      - name: File or update the keeper issue
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: "Dependency upgrades available"
@@ -48,7 +48,7 @@ jobs:
           OLD_TITLE: "Astro upgrade available"
         run: |
           find_open() {
-            gh issue list --state open --label steward --search "\"$1\" in:title" --json number,title \
+            gh issue list --state open --label keeper --search "\"$1\" in:title" --json number,title \
               --jq "map(select(.title == \"$1\")) | .[0].number // empty"
           }
           old=$(find_open "$OLD_TITLE")
@@ -69,5 +69,5 @@ jobs:
             gh issue edit "$existing" --body-file upgrade.md
             echo "Updated #$existing."
           else
-            gh issue create --title "$TITLE" --label steward --body-file upgrade.md
+            gh issue create --title "$TITLE" --label keeper --body-file upgrade.md
           fi

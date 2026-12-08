@@ -284,7 +284,7 @@ signals: 0 (4 commits, 0 redos · 0 corrections · 0 retractions · 0 wrong-reas
 | A finding from the signals above                            | a check if one can hold it; else the `AGENTS.md` nearest the code; else a memory |
 | A finding a rule or memory already covered, and was missed  | widen or sharpen that rule — it did not fire, so its wording is the defect       |
 | A decision agreed in chat, or an approach tried and dropped | an ADR, via `/record-decision`                                                   |
-| A defect or gap noticed and not fixed                       | a GitHub issue — labelled `steward` if no visitor would see it                   |
+| A defect or gap noticed and not fixed                       | a GitHub issue — labelled `keeper` if no visitor would see it                    |
 | A promise ("I'll do that next") or work in flight           | an issue, or the PR description it belongs to                                    |
 | A standing instruction or correction from Andrei            | a memory                                                                         |
 

@@ -938,19 +938,19 @@ because nothing said a duplicate existed.
   piece had a primary; see `tests/unit/opt-out.ts`, which owns what satisfies a
   marker and carries the history.
 
-- **Or say the kit is short**, by opening an issue labelled `steward`. A control kind
+- **Or say the kit is short**, by opening an issue labelled `keeper`. A control kind
   it has no row for, a behaviour it hardcodes, a token it does not expose: those
   are gaps, and the next piece will hit them too. `scale: "log"` arrived exactly
   this way — Flotsam's `span` runs from a puddle to open water and a linear track
   put half the piece in the first two per cent of its length.
 
-**File it; do not go looking for whoever is stewarding.** One session is
+**File it; do not go looking for whoever is the keeper.** One session is
 sometimes asked to tend this shared code, and you do not need to know whether
 that is true today, who it is, or whether there are two of them. An issue
-labelled `steward` reaches the role rather than a session: stewards come and go and
+labelled `keeper` reaches the role rather than a session: keepers come and go and
 the queue does not. A message reaches whoever happened to be live when you sent
 it, which on at least one day was two sessions and on most days is none. If a
-steward messages you first, answer — it will be carrying something that is not in
+keeper messages you first, answer — it will be carrying something that is not in
 the repo yet, like a check that is currently red.
 
 **You are never blocked waiting for any of this.** The kit is offered, so a gap

@@ -36,7 +36,7 @@
  * citing a reviewer who left hours ago, the remedy becomes "delete the flag",
  * and that reflex is indistinguishable from ignoring a live reviewer. A guard
  * everybody has learned to clear is worse than no guard, because it still reads
- * as protection. The same shape cost a session real time on a steward claim held
+ * as protection. The same shape cost a session real time on a keeper claim held
  * by a process that no longer existed.
  *
  * So nothing declares anything. **A preview actually serving on the review port

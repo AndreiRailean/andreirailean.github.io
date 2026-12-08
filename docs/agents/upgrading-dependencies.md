@@ -3,8 +3,8 @@
 Andrei, 2026-10-18: "do we need an instruction for a thorough version update of
 dependencies? i used to do that by hand every few months. now that it's all
 agentic, I don't do that anymore." This is that instruction. A monthly check
-finds what is behind and files it for the steward (below); this file is how
-the steward acts on it.
+finds what is behind and files it for the keeper (below); this file is how
+the keeper acts on it.
 
 ## The kinds, and what each costs
 
@@ -38,9 +38,9 @@ Semver decides how much reading comes first:
 5. **Open a PR and let CI run it.** A change to `package.json` selects the
    whole browser suite by itself (`scripts/affected.ts` reports
    `everything, because of package.json`).
-6. **Who merges.** This is the steward's question, whether a visitor would see
+6. **Who merges.** This is the keeper's question, whether a visitor would see
    the difference:
-   - **Only `devDependencies` moved:** the steward merges once CI is green.
+   - **Only `devDependencies` moved:** the keeper merges once CI is green.
      Tools change, and pages do not.
    - **Anything in `dependencies` moved,** or `esbuild` (see below): show
      Andrei a preview first (`/preview`), and he merges. `astro`, its
@@ -88,7 +88,7 @@ monthly check already leaves those out.
     `@astrojs/check` 0.9.10 wants `^5 || ^6`, and typescript-eslint 8.67 wants
     `<6.1.0`. Re-check when a new `@astrojs/check` or Astro release mentions
     TS 7. **The monthly check will keep listing typescript 7 as a major.** The
-    steward answers that by pointing at this paragraph, not by upgrading.
+    keeper answers that by pointing at this paragraph, not by upgrading.
   - **TS 6.0.3 works,** with one change. There were no peer issues, and lint,
     the unit suite and the build passed. `astro check` had one error: TS 6
     checks side-effect imports by default (`noUncheckedSideEffectImports`), and
@@ -176,10 +176,10 @@ version:
 On the 1st of each month, `.github/workflows/outdated.yml` runs
 `scripts/outdated.ts`. It reads every direct dependency's installed version from
 `pnpm-lock.yaml` and asks the registry for the latest. If anything is behind,
-and old enough for pnpm to install, it files or updates one `steward` issue
+and old enough for pnpm to install, it files or updates one `keeper` issue
 titled **Dependency upgrades available**. The issue has a table grouped by
 major, minor and patch, saying whether each package reaches the site. A month
-with nothing behind closes the issue if it is still open. The steward takes the
+with nothing behind closes the issue if it is still open. The keeper takes the
 issue like any other and follows this file. Andrei, 2026-10-18: "let's also
 make it a steward task to check for new versions on a regular basis and suggest
 and upgrade if available. doesn't have to be too frequent. once a month is

@@ -84,7 +84,7 @@ A third, found by the debug overlay rather than by numbers:
 ## Two shared tests this piece broke, and what they assumed
 
 Both were fixed rather than worked around, and both assumed something the
-section's own rules do not promise. Told to the steward, since `tests/` is shared
+section's own rules do not promise. Told to the keeper, since `tests/` is shared
 ground.
 
 - **`tests/kit.spec.ts` and `tests/reel.spec.ts` both nudged a numeric setting by
