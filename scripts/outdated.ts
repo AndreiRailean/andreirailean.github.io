@@ -2,17 +2,17 @@
  * Which direct dependencies have a newer release than the lockfile installs.
  *
  * Run monthly by `.github/workflows/outdated.yml`, which turns a non-empty
- * answer into a `steward` issue. Andrei, 2026-10-18: "let's also make it a
+ * answer into a `keeper` issue. Andrei, 2026-10-18: "let's also make it a
  * steward task to check for new versions on a regular basis and suggest and
  * upgrade if available. doesn't have to be too frequent. once a month is
  * probably enough", and then, about everything rather than Astro alone, "i used
  * to do that by hand every few months. now that it's all agentic, I don't do
  * that anymore."
  *
- * **A clock and not a rule**, because the steward has none
+ * **A clock and not a rule**, because the keeper has none
  * (`docs/adr/20260901-prompting-is-the-stewards-trigger.md`): a session told
  * to check monthly is a session that forgets to, and the issue is what reaches
- * whichever steward runs next. How to do the upgrades the issue lists is
+ * whichever keeper runs next. How to do the upgrades the issue lists is
  * `docs/agents/upgrading-dependencies.md`.
  *
  * `node scripts/outdated.ts` prints the issue body, or nothing when everything

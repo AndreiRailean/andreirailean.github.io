@@ -145,7 +145,7 @@ one. A seed that reached a piece would be a control, and there are none here.
 
 ## The boundary, and who owns what
 
-The repo has a **steward** — one session tending its shared surface while others
+The repo has a **keeper** — one session tending its shared surface while others
 build. **The remit excludes the showcase, and the reason is not geography.**
 
 That distinction is load-bearing, because the reason changed. The scope was
@@ -158,7 +158,7 @@ accountable for it.
 
 So the boundary is asserted rather than inherited, and these are what assert it:
 
-- The steward keeps the pieces coherent with each other. The showcase is not
+- The keeper keeps the pieces coherent with each other. The showcase is not
   another piece; it is a consumer, and the one whose needs are least like a
   piece's.
 - Nearly every good generalisation across the pieces would be a bad
@@ -168,10 +168,10 @@ So the boundary is asserted rather than inherited, and these are what assert it:
   helpful.
 
 **If nobody is tending this, the exclusion lapses** and the work is the
-steward's like anything else. It is not a reservation.
+keeper's like anything else. It is not a reservation.
 
 So: **changes in here are the showcase's; changes to a piece, the kit, the
-gallery or a runner's contract are the steward's.** If you need something from a
+gallery or a runner's contract are the keeper's.** If you need something from a
 piece, ask rather than reach — that is how #168 got fixed properly instead of
 being worked around here.
 
@@ -186,7 +186,7 @@ stays a separate consumer rather than becoming part of what it tests.
 **"Your directory / my directory" is not quite the rule**, and the place it
 misleads is the hoist. When a third consumer of the pausing appears, the copy
 that triggers it may live here, but the destination is `gallery/` — so the
-decision to hoist and where it lands are the steward's, on a count taken here.
+decision to hoist and where it lands are the keeper's, on a count taken here.
 That is the one move where the right answer is a change on their side prompted
 by something on ours.
 
@@ -251,7 +251,7 @@ So it sits beside the hidden-tab pause as a **known second copy**, under the
 section's rule: hoist on the third, not the second. When a third consumer wants
 it, what moves is a timer, an attribute name and a query parameter — roughly
 twenty lines with no DOM opinion in them — and the destination is the section's
-shared layer, which makes it the steward's call on a count taken here.
+shared layer, which makes it the keeper's call on a count taken here.
 
 ## The rules
 

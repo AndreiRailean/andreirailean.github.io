@@ -56,9 +56,9 @@ party had no reason to open.
 ## Ownership
 
 The **showcase is owned end to end by its own session**, which is why the
-steward's remit excludes it — ownership, not geography, and the exclusion lapses
+keeper's remit excludes it — ownership, not geography, and the exclusion lapses
 when nobody is tending it. `src/showcase/AGENTS.md` under _"The boundary, and who
-owns what"_ is the authority, and `docs/agents/steward.md` carries the general
+owns what"_ is the authority, and `docs/agents/keeper.md` carries the general
 rule.
 
 All three currently build as one Astro project. Whether that lasts is recorded

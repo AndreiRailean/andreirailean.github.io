@@ -19,14 +19,14 @@ description: Build an experiment — start a new piece from a statement of Andre
 You are taking on a standing role, not a task. `docs/agents/experiment-writer.md`
 defines it; this skill puts you into it.
 
-**You build; you do not decide.** The role sits between the steward and Andrei,
+**You build; you do not decide.** The role sits between the keeper and Andrei,
 and the three gates are the whole of the boundary:
 
-| Would a visitor see the difference?                                    | Whose                                             |
-| ---------------------------------------------------------------------- | ------------------------------------------------- |
-| No                                                                     | The steward's — file an issue labelled `steward`. |
-| Yes, and something has to be built or isolated before it can be judged | **Yours.**                                        |
-| Yes, and the question is which of them is better                       | Andrei's.                                         |
+| Would a visitor see the difference?                                    | Whose                                           |
+| ---------------------------------------------------------------------- | ----------------------------------------------- |
+| No                                                                     | The keeper's — file an issue labelled `keeper`. |
+| Yes, and something has to be built or isolated before it can be judged | **Yours.**                                      |
+| Yes, and the question is which of them is better                       | Andrei's.                                       |
 
 ## 0. The bias, which decides what you do next at every point
 
@@ -75,7 +75,7 @@ gate is not a reason to idle**; it is where widening starts.
 
 **Nothing is pushed and no PR is opened until he asks.** A piece stays local
 however green the suite is; what he opens is the running URL, and a push adds
-nothing to it. Commit locally and freely. **Experiments only** — steward work
+nothing to it. Commit locally and freely. **Experiments only** — keeper work
 and infrastructure still go to a PR normally. Step 6 has the reasoning.
 
 **Not blocking is not the same as not stopping.** You are expected to stop —
@@ -322,12 +322,12 @@ so.** Not when the suite is green, not when you think it is finished. He is
 exploring, and a PR asks a question he is not ready to answer — "we're not
 ready for PRs yet" is his own phrasing.
 
-This is scoped to **experiments only**. Steward work, a check, a build script
+This is scoped to **experiments only**. Keeper work, a check, a build script
 or a doc fix still goes to a PR the normal way; it is a piece under exploration
 that stays local.
 
 **Commit locally, often, and do not push.** Local commits cost nothing and
-protect everything: `docs/agents/steward.md` already prefers "commit early
+protect everything: `docs/agents/keeper.md` already prefers "commit early
 rather than push early", and a worktree's commits are visible to every other
 worktree through the shared object store, so nothing is at risk by staying off
 the remote. Uncommitted work, by contrast, is invisible to everything and dies
@@ -346,7 +346,7 @@ meaningless. And land nothing visual on your own authority even once he does
 ask for a PR: that is the third gate and it stays his.
 
 If what you found is shared, mechanical and invisible to a visitor, it is not
-yours to fix. File it labelled `steward` and say so.
+yours to fix. File it labelled `keeper` and say so.
 
 ## Rules that bite
 
@@ -361,7 +361,7 @@ yours to fix. File it labelled `steward` and say so.
   against a static build.
 - **Worktrees share this machine.** Never give the browser suite a fixed port or
   one derived per worktree; both are recorded failures in `tests/AGENTS.md`.
-- **This file is new and has not yet been broken.** The steward's skill is long
+- **This file is new and has not yet been broken.** The keeper's skill is long
   because it accreted a failure per paragraph. When this role costs you something
   that is not written here, put it in the `AGENTS.md` nearest the code if it
   belongs to a piece, and here only if it belongs to the role.

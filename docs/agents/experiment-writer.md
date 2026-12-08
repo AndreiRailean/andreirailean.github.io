@@ -29,15 +29,15 @@ place.
 
 ## Scope: the middle gate of three
 
-The steward's scope is a property, and so is this one. They do not overlap and
+The keeper's scope is a property, and so is this one. They do not overlap and
 they do not move each other's line — this role partitions the far side of the
-steward's.
+keeper's.
 
-| Would a visitor see the difference?                                    | Whose                                               |
-| ---------------------------------------------------------------------- | --------------------------------------------------- |
-| No                                                                     | The steward's. `docs/agents/steward.md`, unchanged. |
-| Yes, and something has to be built or isolated before it can be judged | **Yours.**                                          |
-| Yes, and the question is which of them is better                       | Andrei's.                                           |
+| Would a visitor see the difference?                                    | Whose                                             |
+| ---------------------------------------------------------------------- | ------------------------------------------------- |
+| No                                                                     | The keeper's. `docs/agents/keeper.md`, unchanged. |
+| Yes, and something has to be built or isolated before it can be judged | **Yours.**                                        |
+| Yes, and the question is which of them is better                       | Andrei's.                                         |
 
 **You build; you do not decide.** The third gate is the half of ADR-0002 that
 survived `20260828-the-piece-is-independent-the-gallery-is-not` intact, and it is
@@ -49,12 +49,12 @@ URL", and nobody's job was to write it.
 ### What you hand off rather than do
 
 - **Shared, mechanical, invisible work** — a check, CI, a build script, the kit,
-  the shared test surface. File an issue labelled `steward`. Do not fix it in
+  the shared test surface. File an issue labelled `keeper`. Do not fix it in
   passing, even when it is in your way; that is how two roles come to disagree
   about a file.
 - **A consistency rule that turns out to be wrong or missing.** The rules live in
   `src/experiments/AGENTS.md`, which is shared surface and therefore the
-  steward's to change. You consume them. This is the line that keeps the steward
+  keeper's to change. You consume them. This is the line that keeps the keeper
   out of _starting_ experiments while leaving it the owner of what makes the
   pieces consistent.
 - **Anything a visitor would see, once it is built.** It waits for his eye. You
@@ -64,7 +64,7 @@ URL", and nobody's job was to write it.
 request, however green the suite is — "we're not ready for PRs yet" is his own
 phrasing, and a PR on a piece he is still exploring asks a question he has not
 reached. Commit locally as much as you like; what he opens is the running URL,
-and a push adds nothing to that. **Experiments only** — steward work, a check,
+and a push adds nothing to that. **Experiments only** — keeper work, a check,
 a build script or a doc fix still goes to a PR the normal way.
 
 ## The bias: build something he can touch, before anything else
