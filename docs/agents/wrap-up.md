@@ -41,10 +41,16 @@ for f in dev preview; do [ -s ".astro/$f.json" ] && echo "$f: $(cat .astro/$f.js
   on your own initiative, the review may still be going: leave it, and say so.
   `pnpm run preview` prints that port; `tests/support/review-port.ts` derives
   it.
-- A server on **any other port** is a script's leftover — `pnpm run posters` and
-  `pnpm run test:browser` both build and leave a preview running deliberately,
-  so the next run skips the start. Stop it if the ledger, or
-  `ledger.sh mentions`, ties the run that started it to this session.
+- A server on **any other port** is a script's leftover — `pnpm run posters`
+  and the browser suite (`pnpm run test:browser`, `test:affected browser`, or
+  `playwright test` directly) all build and leave a preview running
+  deliberately, so the next run skips the start. Nothing records it: the
+  script picks the port, so neither the ledger nor a search for the port
+  finds it. Tie it to this session by the run instead:
+  `ledger.sh mentions 'posters'`, `'test:browser'`, `'test:affected'` or
+  `'playwright test'`, and compare the call's time with the server's
+  `startedAt` in `.astro/preview.json`. One that a call of yours started is
+  yours: stop it.
 
 ```bash
 pnpm exec astro preview stop
@@ -61,13 +67,22 @@ gone and removes its state as it goes. A `bridge.json` naming a dead pid is a
 corpse from a kill, harmless, and `bridgePort()` already reads it as no bridge.
 `.astro/bridge.jsonl` is the log he may still want read; leave it.
 
+**Done when:** the loop above prints nothing, or only a preview left up for a
+review you can name, or one no call of this session's started, reported with
+its port.
+
 ## 3. Build output and runners nobody published
 
-**Builds need nothing.** `dist/`, `.runners/` and `public/showcase/embed.js` are
-gitignored build output that the next build writes back. `pnpm run runners` —
-which every build, preview, poster capture and test run calls — writes each
-piece's current build into `.runners/`, and copies a build into the store,
-`public/showcase/runners/`, only when something names it.
+**Builds are left, and named.** `dist/`, `.runners/` and
+`public/showcase/embed.js` are gitignored build output that the next build
+writes back, so they are not removed: name them on the report's
+`build output:` line instead. `dist/` is also what a preview serves, read off
+disk on every request (`scripts/preview.ts`), so deleting it under a preview
+left up for review blanks his page.
+
+`pnpm run runners`, which every build, preview, poster capture and test run
+calls, writes each piece's current build into `.runners/`, and copies a build
+into the store, `public/showcase/runners/`, only when something names it.
 
 **So an untracked runner in the store is a publish nobody committed.** Naming a
 runner — a wall entry, a page, an embed — is what makes it wanted, and
@@ -109,6 +124,14 @@ unfiltered tree count reachable: a session once filtered
 `public/showcase/runners/` out of `git status --porcelain`, reported "0
 changes", and called itself ready to close over sixteen untracked runners.
 
+**Look inside `.scratch/`.** It is gitignored, so `git status` never shows it,
+and the ignored-files listing folds it into one `!! .scratch/` line. Probes,
+dumps and logs pile up there across a long session, and the browser suite
+writes its output to `.scratch/playwright`. List it (`ls -la .scratch`) and
+ask `ledger.sh mentions` about each entry: what a call of yours made is yours
+to remove, by exact path. On 2026-11-07 a wrap-up reported fifty of its own
+files there as another session's because it did not remember making them.
+
 ## 4. Git
 
 - **The main checkout** is `/root/projects/andrei.md`. Its `node_modules` is
@@ -132,9 +155,10 @@ Two captures here are more specific than the global table:
 
 ## The report
 
-Add these lines to the global report:
+On the global `servers:` line, a preview left up names the review port it is
+on. Add these lines:
 
 ```
-preview: stopped | left for review of <what> on :<review port> | another worktree's
+build output: dist/, .runners/, public/showcase/embed.js left (the next build rewrites them)
 untracked runners: 0 | named but unpublished: <paths>
 ```
