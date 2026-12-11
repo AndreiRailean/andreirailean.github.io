@@ -205,7 +205,7 @@ describe("every skill is well formed enough to be surfaced", () => {
 
     // A skill read in part is followed in part. Past about a hundred lines a
     // reader can preview the top and act on it, so the top has to name every
-    // section the skill holds — wrap-up's report checks steps a reader who
+    // section the skill holds — a report that checks every step reaches steps a reader who
     // stopped at step 2 never saw. Required of every skill rather than only
     // the long ones, because a skill crosses the line one edit at a time and
     // nobody adds the list on the edit that crosses it. Compared against the
