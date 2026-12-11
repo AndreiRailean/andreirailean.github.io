@@ -139,7 +139,9 @@ and the stash are per-worktree and shared respectively. It also reports any
 runner in the store that something names but nobody committed; builds
 themselves live in `.runners/`, gitignored and disposable. It is best-effort by
 nature: a session that ends abruptly never runs it, which is why leftovers
-announce themselves through `.astro/*.json` instead.
+announce themselves through `.astro/*.json` instead. `/wrap-up` is the global
+skill; what it needs to know about this repo is in `docs/agents/wrap-up.md`,
+which it reads first.
 
 **Keep a note of every branch, worktree and stash entry you create, as you
 create it.** That is the half `/wrap-up` cannot supply, because it is read at the
