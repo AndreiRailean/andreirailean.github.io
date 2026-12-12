@@ -659,12 +659,14 @@ exports[`patterns > has not edited a slot in place 1`] = `
   "shiftTo num grid=0.01 origin=0 bits=7",
   "hueBy enum slider|osc1|osc2|osc3",
   "hueTo num grid=1 origin=0 bits=9",
+  "weightTo num grid=0.01 origin=0 bits=7",
 ]
 `;
 
 exports[`patterns > retires a slot by appending to the retired list, never by editing one 1`] = `
 [
   "13 harmony",
+  "49 weightTo",
 ]
 `;
 

@@ -334,11 +334,11 @@ export const CONTROLS: Control[] = [
     key: "weightTo",
     label: "weight to",
     group: "pattern",
-    min: 0.05,
+    min: 0,
     max: 0.95,
     step: 0.01,
     format: unit,
-    hint: "The other end of weight's oscillation, from the weight slider to here.",
+    hint: "The other end of weight's oscillation, from the weight slider to here. At 0 shapes and lines shrink out of existence and grow back.",
     inert: (settings: Settings) => settings.weightBy === "slider" || !hasElements(settings),
   },
   {
@@ -870,7 +870,7 @@ export const TRACKS: Partial<Record<NumericKey, Track>> = {
   osc3Period: OSC_PERIOD_TRACK,
   osc3Spread: OSC_SPREAD_TRACK,
   presenceTo: { min: 0, max: 1, step: 0.01 },
-  weightTo: { min: 0.05, max: 0.95, step: 0.01 },
+  weightTo: { min: 0, max: 0.95, step: 0.01 },
   angleTo: { min: 0, max: 180, step: 1 },
   shiftTo: { min: 0, max: 1, step: 0.01 },
   hueTo: { min: 0, max: 360, step: 1 },
@@ -979,13 +979,15 @@ export const REGISTRY: readonly Slot[] = [
   { key: "presenceTo", kind: "num", grid: 0.01, origin: 0, bits: 7 },
   sourceSlot("weightBy", OSC_COUNT),
   { key: "weightPer", kind: "enum", options: ["scene", "ink", "each"] },
-  { key: "weightTo", kind: "num", grid: 0.01, origin: 0.05, bits: 7 },
+  // Retired 2026-12-12: weight to reaches 0, so a shape can shrink to nothing. Appended below.
+  { key: "weightTo", kind: "num", grid: 0.01, origin: 0.05, bits: 7, retired: true },
   sourceSlot("angleBy", OSC_COUNT),
   { key: "angleTo", kind: "num", grid: 1, origin: 0, bits: 8 },
   sourceSlot("shiftBy", OSC_COUNT),
   { key: "shiftTo", kind: "num", grid: 0.01, origin: 0, bits: 7 },
   sourceSlot("hueBy", OSC_COUNT),
   { key: "hueTo", kind: "num", grid: 1, origin: 0, bits: 9 },
+  { key: "weightTo", kind: "num", grid: 0.01, origin: 0, bits: 7 },
 ]
 
 export const { settingsToQuery, urlForSettings, settingsFromQuery, namesASetting } = packedAddress<Settings>({

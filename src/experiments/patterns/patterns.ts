@@ -428,7 +428,8 @@ vec4 lines(vec2 q, int base, float t) {
     float w = clamp(w0 * (1.0 + uMorph * 0.9 * sin(t * TAU * 0.2 + mod(idx, 12.0) * STEP + float(k) * 2.1)), 0.0, 0.98);
     float d = abs(fract(s) - 0.5);
     float aa = fwidth(s);
-    float c = (1.0 - smoothstep(w * 0.5 - aa, w * 0.5 + aa, d)) * clamp(voiced(${PRESENCE}, parity, 2, key), 0.0, 1.0);
+    // As for shapes: a line thinned to nothing takes its last hairline with it.
+    float c = (1.0 - smoothstep(w * 0.5 - aa, w * 0.5 + aa, d)) * clamp(voiced(${PRESENCE}, parity, 2, key), 0.0, 1.0) * clamp(w * 0.5 / aa, 0.0, 1.0);
     vec3 col = ink(base + 2 * k + parity);
     o = o * (1.0 - c) + vec4(col * c, c);
   }
@@ -564,7 +565,9 @@ vec4 blobs(vec2 q, int base) {
       // Geometric shapes turn as they evolve, neighbours turning opposite ways, as gears do.
       if (uForm >= 2 && uForm <= 4) th += (which == 1 ? -1.0 : 1.0) * uMorph * uTime * 0.6;
       float R = voiced(${WEIGHT}, which, classes, key) * 0.5 * size * form(th);
-      float c = (1.0 - smoothstep(R - aa, R + aa, r)) * clamp(voiced(${PRESENCE}, which, classes, key), 0.0, 1.0);
+      // The last term lets a shape shrinking to nothing take its last pixel with it:
+      // at R = 0 the edge's antialiasing alone would still half-cover the centre.
+      float c = (1.0 - smoothstep(R - aa, R + aa, r)) * clamp(voiced(${PRESENCE}, which, classes, key), 0.0, 1.0) * clamp(R / aa, 0.0, 1.0);
       // The most present shape wins a pixel; where two are both whole, the one it is deeper inside.
       float score = c + 0.001 * (R - r);
       if (score > best) {
