@@ -5,11 +5,25 @@ build could not answer. This file holds the traps.
 
 ## How it is built
 
-- `patterns.ts` is the whole piece: the palette, the seeded structures, the
-  shader and the scene. Per frame the CPU moves three clocks — `time` (the
-  evolve clock, at `evolve`'s rate), `turn` (degrees the harmony has turned)
-  and `drift` (each layer's offset, in its own repeats) — rebuilds the palette
-  and the time-dependent sett and outline, and the shader draws one triangle.
+- `patterns.ts` holds the palette, the seeded structures, the shaders and the
+  scene; `elements.ts` holds the shapes' geometry. Per frame the CPU moves
+  three clocks — `time` (the evolve clock, at `evolve`'s rate), `turn`
+  (degrees the harmony has turned) and `drift` (each layer's offset, in its
+  own repeats) — rebuilds the palette and the time-dependent sett and outline,
+  and draws each layer in turn over the ground.
+- **Lines, ribbons and tartan are drawn per pixel; shapes are drawn from a
+  list.** A stripe or a sett has no separate elements to line up, so a layer
+  of one is a full-screen triangle whose shader works the pattern out at each
+  pixel. A layer of shapes is laid out on the CPU first (`layOut` in
+  `elements.ts`): every shape on screen, with its centre, radius, turn,
+  presence and ink, and every link between two neighbours, taken from the same
+  entries. Each shape is then drawn as its own patch and each link as its own
+  bar, instanced. Andrei's steer, when links were first built inside the
+  per-pixel shader: pick a geometry and have everything "dance to the same
+  tune" rather than reading pixels to align things. That shader searched the
+  nine cells round every pixel for shapes that might reach it, and the links
+  worked out presence and weight again for twenty more; lattice drew at
+  3.5 fps on his 3304x1813 @2x window.
 - **WebGL draws offscreen and is copied onto a 2d canvas.** Every reader of a
   piece's canvas asks it for a 2d context — `litPixels` in the wiring spec, the
   index's plate check, the poster capture, `measure()` here — and a canvas that
@@ -17,7 +31,8 @@ build could not answer. This file holds the traps.
   onto the page's canvas would turn the wiring spec's "draws" into a fail that
   reads as a blank piece. The copy is one `drawImage` a frame.
 - **Each mode returns premultiplied colour and coverage**, and the layers are
-  composited `colour * (1 - a·veil) + rgb·veil`. A mode that returned
+  composited `colour * (1 - a·veil) + rgb·veil`, by blending (`ONE,
+ONE_MINUS_SRC_ALPHA`) as each layer is drawn. A mode that returned
   straight colour would darken every antialiased edge against the ground.
 - **The palette is chosen on the CPU, in OKLCH.** `HUES` holds each harmony's
   turns from the base hue; the five inks walk round them, one pass per
@@ -38,7 +53,7 @@ build could not answer. This file holds the traps.
   Ink index 5 (`INKS`) is the ground. An **even** sett does not mirror:
   `count` equal stripes, ground alternating with the inks — two stripes in
   black and white with `thread` an eighth of `scale` is houndstooth.
-- **Shapes have a form.** `form()` in the shader gives the radius at an angle:
+- **Shapes have a form.** `form()` in the shape shader (`FORM`) gives the radius at an angle:
   the seeded blot, or a circle, polygon, star, flower or seeded motif (the
   blot's first three harmonics at multiples of `sides`). Every geometric form
   has its points at 1 and goes from a circle at wobble 0 to its sharpest at 1.
@@ -47,23 +62,35 @@ build could not answer. This file holds the traps.
   the line has no vertical part; a step's riser would come out as a gap.
   `steps()` instead takes the nearest of three lines by square (L∞) distance
   to five axis-aligned segments a period, so corners and risers are square.
-- **Links join each shape to its neighbours** (`links()` in the shader): right
-  along the row, and up to one (square) or two (brick, hex) in the row above.
-  Each shape's presence and weight are worked out once for a 4×5 block of cells
-  round the pixel and shared by the links that meet it. A link tapers from one
-  shape's width to the other's and its nearer end owns the pixel, so each half
-  takes its shape's ink and fades with it. Links off costs nothing: `blobs()`
-  returns before calling it.
+- **Links join each shape to its neighbours** (`layOut`): right along the row,
+  and up to one (square) or two (brick, hex) in the row above. Each end of a
+  link is copied from the shape it starts at — centre, presence, ink, and a
+  half-width of `links` × half its radius — which `tests/elements.test.ts`
+  holds. A link tapers from one end's width to the other's and its nearer end
+  owns the pixel, so each half takes its shape's ink and fades with it.
+- **A layer of shapes is drawn into two buffers of its own first** — links
+  into `linkFbo`, shapes into `layerFbo` — then laid over the layers below with
+  its veil, the links under the shapes (`COMPOSITE_FRAGMENT`). Each buffer
+  uses the depth test to choose where two of its elements overlap. Shapes:
+  depth `0.5 - 0.45 · (coverage + 0.001 · (R - r))`, so the more present wins
+  and, both whole, the one the pixel is deeper inside, as the per-pixel search
+  chose. Links: `0.95 - 0.04 · coverage`, so the strongest wins. **Blending
+  links over one another instead stacks them**: six meet under every shape,
+  and under a half-faded star they summed to a lit dot the per-pixel version
+  never drew — 0.8% of lattice's pixels, at links 1 a third of them.
 - **The oscillators are the section's** (`oscillator.ts`, `kit/oscillators.ts`,
   `docs/adr/20261206-the-oscillator-is-a-base-element.md`). Five routes:
   angle, offset and hue are one value for the scene, computed on the CPU by
-  `liveAt`; presence and weight can run per element, so the shader has its own
-  copy of the shapes (`oscWave`) and `voiced()` picks a value per line, ribbon
-  or shape. Per ink (`ink`, shown as "alternate") puts each ink class a fixed
+  `liveAt`; presence and weight can run per element. For shapes `voiced()` in
+  `elements.ts` picks a value per shape on the CPU; for lines and ribbons the
+  pattern shader has its own copy of the oscillator shapes (`oscWave`) and of
+  `voiced()` and `shown()`. **The two copies of `shown()` must say the same**:
+  change the hold in one and change it in the other. Per ink (`ink`, shown as "alternate") puts each ink class a fixed
   step round the cycle — half on a checker and on lines, a third on brick and
-  hex — which is the yo-yo. GLSL's `random` uses its own hash, so it wanders
-  differently from the CPU's, which no one compares.
-- **`hold` keeps the pattern from going blank** (`shown()` in the shader).
+  hex — which is the yo-yo. GLSL's `random` uses its own hash, so lines wander
+  differently from shapes, which no one compares.
+- **`hold` keeps the pattern from going blank** (`shown()`, in `elements.ts`
+  and in the pattern shader).
   Two routes on different periods drift in and out of step, and where one ink
   class has faded just as the other has shrunk nothing is left — wavy went
   blank three times a minute and read as fading out and restarting. When the
@@ -80,13 +107,14 @@ build could not answer. This file holds the traps.
   Each-element voices are left alone. At 0.3 the hold changes none of polka, spots or yo-yo, frame for
   frame; their weakest class never drops that low.
 - **The shape's outline is five harmonics** in angle, amplitudes and phases
-  moved by `shapeAt` on the CPU. The shader checks the 3x3 neighbouring cells,
-  so a large shape crosses its cell and joins its neighbours. The nearest
-  centre the search skips is 1.5 cells away along a row and 1.5 · 0.866 = 1.3
-  between hex rows, so it covers every shape while `R < 1.3`. Today
-  `R ≤ 0.95 (weight) · 0.5 · 1.15 (vary) · 1.9 (wobble, with outline clamped
-to 1) = 1.04`. Raise any of those factors past 1.3 and shapes are cut off
-  along cell edges.
+  moved by `shapeAt` on the CPU. Each shape's patch is a square of half-width
+  `radius · reach` plus 2 css px, `reach` being how far its form can bulge past
+  its radius: `1 + 0.9 · wobble` for the blot and the motif, whose outlines
+  are clamped at 1, and 1 for every geometric form, whose points are at 1.
+  **Give a form a point past 1 and change `reach` in `draw()` with it**, or
+  the shape is cut square at its patch's edge. `layOut` lays out two cells
+  past the screen's edge, and a shape reaches at most
+  `0.95 · 0.5 · 1.15 · 1.9 = 1.04` cells.
 - **Hex and brick lattices colour in three inks** by `(cx - floor(cy/2) - cy)
 mod 3`, the axial form of the triangular lattice's three-colouring; square
   uses a two-ink checker.

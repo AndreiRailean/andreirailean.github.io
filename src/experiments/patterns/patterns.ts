@@ -23,9 +23,16 @@ import { steadyLoop } from "@/experiments/simulation/loop"
 import { hashSeed, makeRng } from "@/experiments/random"
 import { bankOsc, between, OSC_SHAPES, oscValue } from "@/experiments/oscillator"
 import {
+  layOut,
+  LINK_FLOATS,
+  SHAPE_FLOATS,
+  type ElementRoute,
+  type Elements,
+  type Look,
+} from "@/experiments/patterns/elements"
+import {
   CLOCK_RATE,
   FORMS,
-  LATTICES,
   MODES,
   type Harmony,
   type Mode,
@@ -318,7 +325,7 @@ uniform float uScale;
 uniform float uAngle;
 uniform int uCross;
 uniform float uWobble;
-uniform int uLayers;
+uniform int uLayer;
 uniform float uRatio;
 uniform float uShift;
 uniform float uTurn;
@@ -328,15 +335,9 @@ uniform float uTime;
 uniform vec2 uDrift[3];
 uniform vec3 uInks[${INKS}];
 uniform vec3 uGround;
-uniform vec2 uShape[${HARMONICS}];
-uniform int uLattice;
-uniform float uVary;
 uniform int uUpper;
 uniform int uWave;
-uniform float uLinks;
 uniform int uMirror;
-uniform int uForm;
-uniform float uSides;
 uniform int uThreads[3];
 uniform highp sampler2D uThreadTex;
 uniform float uOscTime;
@@ -603,6 +604,30 @@ vec4 tartan(vec2 q, float s, int base, int layer) {
   return vec4(mix(mixed, woven, smoothstep(1.0, 2.5, s / float(n) * uDpr)), 1.0);
 }
 
+// One layer of lines, ribbons or tartan, premultiplied and veiled, blended
+// over what the layers below left. Shapes are not drawn here: see SHAPE_*.
+void main() {
+  vec2 p = gl_FragCoord.xy / uDpr - uRes * 0.5;
+  int i = uLayer;
+  float fi = float(i);
+  float s = uScale * pow(uRatio, fi);
+  vec2 q = rot(p, -radians(uAngle + uTurn * fi)) / s + uDrift[i] + vec2(uShift * fi);
+  int base = 2 * i;
+  int mode = i == 0 || uUpper < 0 ? uMode : uUpper;
+  vec4 o;
+  if (mode == 0) o = lines(q, base, uTime);
+  else if (mode == 1) o = weave(q, base, uTime);
+  else o = tartan(q, s, base, i);
+  outColor = o * (i == 0 ? 1.0 : uVeil);
+}`
+
+/** A shape's outline as a radius at an angle: the seeded blot, or a circle, polygon, star, flower or motif. */
+const FORM = `
+uniform vec2 uShape[${HARMONICS}];
+uniform int uForm;
+uniform float uWobble;
+uniform float uSides;
+
 // The amorphous outline at this moment arrives from shapeAt: an amplitude and a phase per harmonic.
 float outline(float th) {
   float r = 0.0;
@@ -646,141 +671,141 @@ float form(float th) {
   float depth = 0.7 * uWobble;
   return 1.0 - depth + depth * abs(cos(n * a * 0.5));
 }
+`
 
-// Which ink a cell's shape takes. Square: a two-ink checker. Brick and hex:
-// three inks, no two neighbours alike.
-int inkOf(float cx, float cy) {
-  return uLattice == 0 ? int(mod(cx + cy, 2.0)) : int(mod(cx - floor(cy / 2.0) - cy, 3.0));
-}
+/** The shapes and links share this: lattice space to the screen, through the layer's turn and scale. */
+const PLACE = `
+uniform vec2 uRes;
+uniform float uScale;
+uniform float uAngle;
+uniform float uPad;
 
-// Coverage of the link from shape a to shape b, each given as its centre and
-// (presence, half-width, ink class): a tapered bar whose nearer end owns the
-// pixel, so each half of it fades and takes the ink of its own shape.
-vec2 link(vec2 q, vec2 a, vec2 b, vec3 ia, vec3 ib, float aa) {
-  vec2 ba = b - a;
-  float h = clamp(dot(q - a, ba) / dot(ba, ba), 0.0, 1.0);
-  float r = mix(ia.y, ib.y, h);
-  float d = length(q - a - ba * h) - r;
-  vec3 own = h < 0.5 ? ia : ib;
-  return vec2((1.0 - smoothstep(-aa, aa, d)) * own.x * clamp(r / aa, 0.0, 1.0), own.z);
-}
+vec4 place(vec2 q) {
+  float c = cos(uAngle);
+  float s = sin(uAngle);
+  vec2 p = q * uScale;
+  return vec4(vec2(c * p.x - s * p.y, s * p.x + c * p.y) / (uRes * 0.5), 0.0, 1.0);
+}`
 
-vec4 blobs(vec2 q, int base) {
-  // Brick and hex offset every other row by half a cell; hex also closes the rows up.
-  float rh = uLattice == 2 ? 0.8660254 : 1.0;
-  float offset = uLattice == 0 ? 0.0 : 0.5;
-  int classes = uLattice == 0 ? 2 : 3;
-  float aa = length(fwidth(q));
-  float cy0 = floor(q.y / rh);
-  // Unless an element runs its own copy, what shows depends on its ink alone:
-  // work it out once per ink rather than once per shape.
-  bool perInk = uVoice[0] != 2 && uVoice[1] != 2;
-  vec2 byInk[3];
-  for (int k = 0; k < 3; k++) byInk[k] = perInk && k < classes ? shown(k, classes, vec2(0.0)) : vec2(0.0);
-  float cov = 0.0;
-  float best = -1e9;
-  vec3 col = vec3(0.0);
-  // Each shape's centre, (presence, link half-width, ink) and row start, kept for the links.
-  vec2 at[9];
-  vec3 info[9];
-  float x0[3];
-  // The furthest any outline reaches, as a share of its radius: the blot and
-  // the motif bulge out to 1 + 0.9 wobble, and every geometric form has its
-  // points at 1. A shape whose reach stops short of this pixel cannot cover
-  // it, so its outline is not worked out.
-  float reach = (uForm == 0 || uForm == 5 ? 1.0 + 0.9 * uWobble : 1.0) * 1.001;
-  // A large shape reaches into its neighbours' cells and joins them.
-  for (int j = -1; j <= 1; j++) {
-    float cy = cy0 + float(j);
-    float ox = offset * mod(cy, 2.0);
-    float cx0 = floor(q.x - ox);
-    x0[j + 1] = cx0;
-    for (int i = -1; i <= 1; i++) {
-      float cx = cx0 + float(i);
-      vec2 centre = vec2(cx + 0.5 + ox, (cy + 0.5) * rh);
-      vec2 d = q - centre;
-      float r = length(d);
-      vec2 key = vec2(mod(cx, KEY), mod(cy, KEY));
-      int which = inkOf(cx, cy);
-      float size = 1.0 + uVary * 0.3 * (hash(key.yx + 7.0) - 0.5);
-      vec2 pw = perInk ? byInk[which] : shown(which, classes, key);
-      int n = (j + 1) * 3 + i + 1;
-      at[n] = centre;
-      info[n] = vec3(pw.x, uLinks * 0.25 * pw.y * size, float(which));
-      // Out of reach: no coverage, and a score below any shape that has some.
-      if (r > pw.y * 0.5 * size * reach + aa) continue;
-      float spin = uVary * (hash(key) - 0.5) * TAU;
-      float th = atan(d.y, d.x) + spin;
-      // Geometric shapes turn as they evolve, neighbours turning opposite ways, as gears do.
-      if (uForm >= 2 && uForm <= 4) th += (which == 1 ? -1.0 : 1.0) * uMorph * uTime * 0.6;
-      float R = pw.y * 0.5 * size * form(th);
-      // The last term lets a shape shrinking to nothing take its last pixel with it:
-      // at R = 0 the edge's antialiasing alone would still half-cover the centre.
-      float c = (1.0 - smoothstep(R - aa, R + aa, r)) * pw.x * clamp(R / aa, 0.0, 1.0);
-      // The most present shape wins a pixel; where two are both whole, the one it is deeper inside.
-      float score = c + 0.001 * (R - r);
-      if (score > best) {
-        best = score;
-        col = ink(base + which);
-      }
-      cov = max(cov, c);
-    }
-  }
-  vec4 shapes = vec4(col * cov, cov);
-  if (uLinks <= 0.0) return shapes;
-  // Links: from every shape to its neighbours on the same grid, right along the
-  // row and up to the one (square) or two (brick, hex) above, among the nine
-  // shapes already worked out, so a link costs no more than its distance.
-  float lc = 0.0;
-  int lcls = 0;
-  for (int j = 0; j < 3; j++) {
-    float cy = cy0 + float(j - 1);
-    for (int i = 0; i < 3; i++) {
-      int a = j * 3 + i;
-      for (int e = 0; e < 3; e++) {
-        int b;
-        if (e == 0) {
-          if (i == 2) continue;
-          b = a + 1;
-        } else {
-          if (j == 2 || (uLattice == 0 && e == 2)) continue;
-          // The column above: straight up on a square lattice, half a cell either side otherwise.
-          float x = uLattice == 0 ? at[a].x : at[a].x + (e == 1 ? -0.5 : 0.5);
-          int c = int(floor(x - 0.5 - offset * mod(cy + 1.0, 2.0) + 0.5) - x0[j + 1]) + 1;
-          if (c < 0 || c > 2) continue;
-          b = (j + 1) * 3 + c;
-        }
-        vec2 l = link(q, at[a], at[b], info[a], info[b], aa);
-        if (l.x > lc) {
-          lc = l.x;
-          lcls = int(l.y);
-        }
-      }
-    }
-  }
-  // The links lie behind the shapes they join.
-  return vec4(ink(base + lcls) * lc, lc) * (1.0 - cov) + shapes;
-}
+const INK = `
+uniform vec3 uInks[${INKS}];
+uniform int uBase;
+out vec4 outColor;
+const float TAU = 6.28318530718;
+const float PI = 3.14159265359;
+vec3 ink(int i) { return uInks[i % ${INKS}]; }`
+
+/** One patch a shape: a square round its centre, as wide as its outline can reach. */
+const SHAPE_VERTEX = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aShape;
+layout(location = 1) in vec3 aMore;
+uniform float uReach;
+out vec2 vQ;
+flat out vec3 vShape;
+flat out vec3 vMore;
+${PLACE}
 
 void main() {
-  vec2 p = gl_FragCoord.xy / uDpr - uRes * 0.5;
-  vec3 colour = uGround;
-  for (int i = 0; i < 3; i++) {
-    if (i >= uLayers) break;
-    float fi = float(i);
-    float s = uScale * pow(uRatio, fi);
-    vec2 q = rot(p, -radians(uAngle + uTurn * fi)) / s + uDrift[i] + vec2(uShift * fi);
-    int base = 2 * i;
-    int mode = i == 0 || uUpper < 0 ? uMode : uUpper;
-    vec4 o;
-    if (mode == 0) o = lines(q, base, uTime);
-    else if (mode == 1) o = weave(q, base, uTime);
-    else if (mode == 2) o = tartan(q, s, base, i);
-    else o = blobs(q, base);
-    float v = i == 0 ? 1.0 : uVeil;
-    colour = colour * (1.0 - o.a * v) + o.rgb * v;
-  }
-  outColor = vec4(colour, 1.0);
+  vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
+  vQ = aShape.xy + corner * (aShape.z * uReach + uPad);
+  vShape = aShape;
+  vMore = aMore;
+  gl_Position = place(vQ);
+}`
+
+/**
+ * A shape's coverage of its patch. Where two overlap, the depth test keeps the
+ * more present, and where both are whole the one the pixel is deeper inside.
+ */
+const SHAPE_FRAGMENT = `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vQ;
+flat in vec3 vShape;
+flat in vec3 vMore;
+${INK}
+${FORM}
+
+void main() {
+  vec2 d = vQ - vShape.xy;
+  float r = length(d);
+  float aa = length(fwidth(vQ));
+  float R = vShape.z * form(atan(d.y, d.x) + vMore.x);
+  // The last term lets a shape shrinking to nothing take its last pixel with it:
+  // at R = 0 the edge's antialiasing alone would still half-cover the centre.
+  float c = (1.0 - smoothstep(R - aa, R + aa, r)) * vMore.y * clamp(R / aa, 0.0, 1.0);
+  if (c <= 0.0) discard;
+  gl_FragDepth = clamp(0.5 - 0.45 * (c + 0.001 * (R - r)), 0.0, 1.0);
+  outColor = vec4(ink(uBase + int(vMore.z + 0.5)) * c, c);
+}`
+
+/** One bar a link, from one shape's centre to the other's, as wide as the wider end. */
+const LINK_VERTEX = `#version 300 es
+precision highp float;
+layout(location = 0) in vec4 aA;
+layout(location = 1) in float aInkA;
+layout(location = 2) in vec4 aB;
+layout(location = 3) in float aInkB;
+out vec2 vQ;
+flat out vec4 vA;
+flat out vec4 vB;
+flat out vec2 vInks;
+${PLACE}
+
+void main() {
+  vec2 ba = aB.xy - aA.xy;
+  float len = max(length(ba), 1e-4);
+  vec2 u = ba / len;
+  vec2 n = vec2(-u.y, u.x);
+  float pad = max(aA.z, aB.z) + uPad;
+  vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+  vQ = aA.xy + u * mix(-pad, len + pad, corner.x) + n * mix(-pad, pad, corner.y);
+  vA = aA;
+  vB = aB;
+  vInks = vec2(aInkA, aInkB);
+  gl_Position = place(vQ);
+}`
+
+/**
+ * A link: a bar tapering from one shape's width to the other's, whose nearer
+ * end owns the pixel, so each half takes its own shape's ink and fades with it.
+ */
+const LINK_FRAGMENT = `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vQ;
+flat in vec4 vA;
+flat in vec4 vB;
+flat in vec2 vInks;
+${INK}
+
+void main() {
+  vec2 ba = vB.xy - vA.xy;
+  float h = clamp(dot(vQ - vA.xy, ba) / dot(ba, ba), 0.0, 1.0);
+  float r = mix(vA.z, vB.z, h);
+  float d = length(vQ - vA.xy - ba * h) - r;
+  float aa = length(fwidth(vQ));
+  bool nearA = h < 0.5;
+  float c = (1.0 - smoothstep(-aa, aa, d)) * (nearA ? vA.w : vB.w) * clamp(r / aa, 0.0, 1.0);
+  if (c <= 0.0) discard;
+  // Where links cross, the one covering most of the pixel wins, rather than
+  // their sum: six meet under every shape, and summed they lit its centre.
+  gl_FragDepth = 0.95 - 0.04 * c;
+  outColor = vec4(ink(uBase + int((nearA ? vInks.x : vInks.y) + 0.5)) * c, c);
+}`
+
+/** A layer of shapes, its links under its shapes, laid over the layers below and veiled. */
+const COMPOSITE_FRAGMENT = `#version 300 es
+precision highp float;
+uniform highp sampler2D uLayerTex;
+uniform highp sampler2D uLinkTex;
+uniform float uVeil;
+out vec4 outColor;
+void main() {
+  vec4 shapes = texelFetch(uLayerTex, ivec2(gl_FragCoord.xy), 0);
+  vec4 links = texelFetch(uLinkTex, ivec2(gl_FragCoord.xy), 0);
+  outColor = (shapes + links * (1.0 - shapes.a)) * uVeil;
 }`
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
@@ -836,15 +861,23 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
   if (!maybeGl) throw new Error("patterns: no webgl2 context")
   const gl: WebGL2RenderingContext = maybeGl
 
-  const program = gl.createProgram()!
-  gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERTEX))
-  gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, FRAGMENT))
-  gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    throw new Error(`patterns: program failed to link\n${gl.getProgramInfoLog(program)}`)
+  /** A linked program and its uniforms' locations. */
+  function build<N extends string>(vs: string, fs: string, names: readonly N[]) {
+    const program = gl.createProgram()!
+    gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, vs))
+    gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, fs))
+    gl.linkProgram(program)
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(`patterns: program failed to link\n${gl.getProgramInfoLog(program)}`)
+    }
+    const at = Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)])) as Record<
+      N,
+      WebGLUniformLocation | null
+    >
+    return { program, at }
   }
-  const vao = gl.createVertexArray()
-  const names = [
+
+  const { program, at } = build(VERTEX, FRAGMENT, [
     "uRes",
     "uDpr",
     "uMode",
@@ -852,7 +885,7 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     "uAngle",
     "uCross",
     "uWobble",
-    "uLayers",
+    "uLayer",
     "uRatio",
     "uShift",
     "uTurn",
@@ -862,15 +895,9 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     "uDrift",
     "uInks",
     "uGround",
-    "uShape",
-    "uLattice",
-    "uVary",
     "uUpper",
     "uWave",
-    "uLinks",
     "uMirror",
-    "uForm",
-    "uSides",
     "uThreads",
     "uThreadTex",
     "uOscTime",
@@ -880,11 +907,72 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     "uEnds",
     "uWeightFull",
     "uHold",
-  ] as const
-  const at = Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)])) as Record<
-    (typeof names)[number],
-    WebGLUniformLocation | null
-  >
+  ] as const)
+  const ELEMENT = ["uRes", "uScale", "uAngle", "uPad", "uInks", "uBase"] as const
+  const shapeProgram = build(SHAPE_VERTEX, SHAPE_FRAGMENT, [
+    ...ELEMENT,
+    "uReach",
+    "uShape",
+    "uForm",
+    "uWobble",
+    "uSides",
+  ] as const)
+  const linkProgram = build(LINK_VERTEX, LINK_FRAGMENT, ELEMENT)
+  const composite = build(VERTEX, COMPOSITE_FRAGMENT, ["uLayerTex", "uLinkTex", "uVeil"] as const)
+  const vao = gl.createVertexArray()
+
+  // The shapes and links of a layer, one instance each.
+  const shapeBuffer = gl.createBuffer()
+  const shapeVao = gl.createVertexArray()
+  gl.bindVertexArray(shapeVao)
+  gl.bindBuffer(gl.ARRAY_BUFFER, shapeBuffer)
+  instanced(0, 3, SHAPE_FLOATS, 0)
+  instanced(1, 3, SHAPE_FLOATS, 3)
+  const linkBuffer = gl.createBuffer()
+  const linkVao = gl.createVertexArray()
+  gl.bindVertexArray(linkVao)
+  gl.bindBuffer(gl.ARRAY_BUFFER, linkBuffer)
+  instanced(0, 4, LINK_FLOATS, 0)
+  instanced(1, 1, LINK_FLOATS, 4)
+  instanced(2, 4, LINK_FLOATS, 5)
+  instanced(3, 1, LINK_FLOATS, 9)
+  gl.bindVertexArray(null)
+
+  /** Attribute `loc`: `size` floats at float `offset` of an instance `stride` floats long. */
+  function instanced(loc: number, size: number, stride: number, offset: number) {
+    gl.enableVertexAttribArray(loc)
+    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride * 4, offset * 4)
+    gl.vertexAttribDivisor(loc, 1)
+  }
+
+  // A layer of shapes is drawn into buffers of its own first — its shapes into
+  // one and its links into another, each with the depth test choosing where
+  // two overlap — then laid over the layers below, the links under the shapes.
+  const layerTex = gl.createTexture()
+  const linkTex = gl.createTexture()
+  const depth = gl.createRenderbuffer()
+  const layerFbo = gl.createFramebuffer()
+  const linkFbo = gl.createFramebuffer()
+
+  function sizeLayer() {
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depth)
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, offscreen.width, offscreen.height)
+    for (const [tex, fbo] of [
+      [layerTex, layerFbo],
+      [linkTex, linkFbo],
+    ] as const) {
+      gl.activeTexture(gl.TEXTURE1)
+      gl.bindTexture(gl.TEXTURE_2D, tex)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, offscreen.width, offscreen.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0)
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth)
+    }
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+  }
 
   // Each layer's half sett, one byte each of main ink, second ink and its share, on rows of its own.
   const threadTex = gl.createTexture()
@@ -922,6 +1010,8 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
   let live = liveAt(settings, oscTime)
   let current = palette({ ...settings, hue: live.hue }, turn)
   let threads = [0, 0, 0]
+  /** Each layer's shapes and links as last laid out, reused frame to frame. */
+  const laid: (Elements | undefined)[] = [undefined, undefined, undefined]
 
   const loop = steadyLoop({ clamp: 0.1, step: (dt) => advance(dt * settings.timescale * CLOCK_RATE), draw })
 
@@ -942,6 +1032,7 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     ;({ width, height, dpr } = fitCanvas(canvas))
     offscreen.width = canvas.width
     offscreen.height = canvas.height
+    sizeLayer()
   }
 
   /** Dyes each tartan layer's threads for this moment, and uploads them. */
@@ -966,15 +1057,15 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, THREAD_COLS, THREAD_ROWS * 3, gl.RGBA, gl.UNSIGNED_BYTE, threadData)
   }
 
-  /** The two per-element routes' uniforms: presence, then weight. */
-  function elementRoutes() {
-    const of = (by: Source, per: Voice, from: number, to: number, value: number) => {
+  /** The two per-element routes: presence, then weight. */
+  function elementRoutes(): [ElementRoute, ElementRoute] {
+    const of = (by: Source, per: Voice, from: number, to: number, value: number): ElementRoute => {
       const osc = bankOsc(settings, by, per)
       return {
         // One value for the scene when it follows its slider or one copy of its oscillator.
         voice: !osc || per === "scene" ? 0 : per === "ink" ? 1 : 2,
         value,
-        osc: osc ? [OSC_SHAPES.indexOf(osc.shape), osc.period, osc.spread] : [0, 1, 0],
+        osc: osc && { shape: osc.shape, period: osc.period, spread: osc.spread },
         ends: [from, to],
       }
     }
@@ -987,9 +1078,16 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
   function draw() {
     live = liveAt(settings, oscTime)
     current = palette({ ...settings, hue: live.hue }, turn)
+    const routes = elementRoutes()
+    const full = settings.weightBy === "slider" ? settings.weight : Math.max(settings.weight, settings.weightTo)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, offscreen.width, offscreen.height)
+    gl.disable(gl.DEPTH_TEST)
+    gl.depthMask(false)
+    gl.clearColor(current.ground[0], current.ground[1], current.ground[2], 1)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+
     gl.useProgram(program)
-    gl.bindVertexArray(vao)
     dyeThreads()
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, threadTex)
@@ -1002,7 +1100,6 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     gl.uniform1f(at.uAngle, live.angle)
     gl.uniform1i(at.uCross, settings.cross)
     gl.uniform1f(at.uWobble, settings.wobble)
-    gl.uniform1i(at.uLayers, settings.layers)
     gl.uniform1f(at.uRatio, settings.ratio)
     gl.uniform1f(at.uShift, live.shift)
     gl.uniform1f(at.uTurn, settings.turn)
@@ -1012,20 +1109,10 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     gl.uniform2fv(at.uDrift, drift.flat())
     gl.uniform3fv(at.uInks, current.inks.flat())
     gl.uniform3fv(at.uGround, current.ground)
-    gl.uniform2fv(
-      at.uShape,
-      shapeAt(harmonics, settings.morph, time).flatMap((h) => [h.amp, h.phase]),
-    )
-    gl.uniform1i(at.uLattice, LATTICES.indexOf(settings.lattice))
-    gl.uniform1f(at.uVary, settings.vary)
     gl.uniform1i(at.uUpper, settings.upper === "same" ? -1 : MODES.indexOf(settings.upper))
     gl.uniform1i(at.uWave, WAVES.indexOf(settings.wave))
-    gl.uniform1f(at.uLinks, settings.links)
     gl.uniform1i(at.uMirror, settings.sett === "even" ? 0 : 1)
-    gl.uniform1i(at.uForm, FORMS.indexOf(settings.form))
-    gl.uniform1f(at.uSides, settings.sides)
     gl.uniform1f(at.uOscTime, oscTime)
-    const routes = elementRoutes()
     gl.uniform1iv(
       at.uVoice,
       routes.map((r) => r.voice),
@@ -1036,22 +1123,132 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     )
     gl.uniform3fv(
       at.uOsc,
-      routes.flatMap((r) => r.osc),
+      routes.flatMap((r) => (r.osc ? [OSC_SHAPES.indexOf(r.osc.shape), r.osc.period, r.osc.spread] : [0, 1, 0])),
     )
     gl.uniform2fv(
       at.uEnds,
       routes.flatMap((r) => r.ends),
     )
-    gl.uniform1f(
-      at.uWeightFull,
-      settings.weightBy === "slider" ? settings.weight : Math.max(settings.weight, settings.weightTo),
-    )
+    gl.uniform1f(at.uWeightFull, full)
     gl.uniform1f(at.uHold, settings.hold)
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
+
+    const look: Look = {
+      lattice: settings.lattice,
+      vary: settings.vary,
+      links: settings.links,
+      gears: settings.form === "polygon" || settings.form === "star" || settings.form === "flower",
+      morph: settings.morph,
+      time,
+      oscTime,
+      presence: routes[0],
+      weight: routes[1],
+      hold: settings.hold,
+      full,
+      reach: (settings.form === "blob" || settings.form === "motif" ? 1 + 0.9 * settings.wobble : 1) * 1.001,
+    }
+    const outline = shapeAt(harmonics, settings.morph, time).flatMap((h) => [h.amp, h.phase])
+
+    for (let i = 0; i < settings.layers; i++) {
+      const veil = i === 0 ? 1 : settings.veil
+      gl.enable(gl.BLEND)
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+      if (modeOf(settings, i) !== "blobs") {
+        gl.useProgram(program)
+        gl.uniform1i(at.uLayer, i)
+        gl.bindVertexArray(vao)
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+        laid[i] = undefined
+        continue
+      }
+      const scale = settings.scale * settings.ratio ** i
+      const d = drift[i]!
+      const elements = layOut(
+        look,
+        {
+          width,
+          height,
+          scale,
+          angle: ((live.angle + settings.turn * i) * Math.PI) / 180,
+          origin: [d[0] + live.shift * i, d[1] + live.shift * i],
+        },
+        laid[i],
+      )
+      laid[i] = elements
+      drawShapes(elements, i, scale, outline, look.reach)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+      gl.useProgram(composite.program)
+      gl.activeTexture(gl.TEXTURE1)
+      gl.bindTexture(gl.TEXTURE_2D, layerTex)
+      gl.activeTexture(gl.TEXTURE2)
+      gl.bindTexture(gl.TEXTURE_2D, linkTex)
+      gl.activeTexture(gl.TEXTURE0)
+      gl.uniform1i(composite.at.uLayerTex, 1)
+      gl.uniform1i(composite.at.uLinkTex, 2)
+      gl.uniform1f(composite.at.uVeil, veil)
+      gl.enable(gl.BLEND)
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+      gl.bindVertexArray(vao)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+    }
+    gl.disable(gl.BLEND)
+    gl.bindVertexArray(null)
 
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.drawImage(offscreen, 0, 0)
     if (settings.swatches) drawSwatches()
+  }
+
+  /** A layer's links, then its shapes, each into a buffer of its own. */
+  function drawShapes(elements: Elements, layer: number, scale: number, outline: number[], reach: number) {
+    const clear = (fbo: WebGLFramebuffer | null) => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+      gl.depthMask(true)
+      gl.clearColor(0, 0, 0, 0)
+      gl.clearDepth(1)
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+    }
+    gl.enable(gl.DEPTH_TEST)
+    gl.depthFunc(gl.LESS)
+    gl.disable(gl.BLEND)
+    const angle = ((live.angle + settings.turn * layer) * Math.PI) / 180
+    const place = (u: Record<(typeof ELEMENT)[number], WebGLUniformLocation | null>) => {
+      gl.uniform2f(u.uRes, width, height)
+      gl.uniform1f(u.uScale, scale)
+      gl.uniform1f(u.uAngle, angle)
+      // Two css px of room round a shape or a bar for its antialiased edge.
+      gl.uniform1f(u.uPad, 2 / scale)
+      gl.uniform3fv(u.uInks, current.inks.flat())
+      gl.uniform1i(u.uBase, 2 * layer)
+    }
+
+    clear(linkFbo)
+    if (elements.linkCount > 0) {
+      const u = linkProgram.at
+      gl.useProgram(linkProgram.program)
+      place(u)
+      gl.bindVertexArray(linkVao)
+      gl.bindBuffer(gl.ARRAY_BUFFER, linkBuffer)
+      gl.bufferData(gl.ARRAY_BUFFER, elements.links.subarray(0, elements.linkCount * LINK_FLOATS), gl.STREAM_DRAW)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, elements.linkCount)
+    }
+    clear(layerFbo)
+    if (elements.shapeCount > 0) {
+      const u = shapeProgram.at
+      gl.useProgram(shapeProgram.program)
+      place(u)
+      gl.uniform1f(u.uReach, reach)
+      gl.uniform2fv(u.uShape, outline)
+      gl.uniform1i(u.uForm, FORMS.indexOf(settings.form))
+      gl.uniform1f(u.uWobble, settings.wobble)
+      gl.uniform1f(u.uSides, settings.sides)
+      gl.bindVertexArray(shapeVao)
+      gl.bindBuffer(gl.ARRAY_BUFFER, shapeBuffer)
+      gl.bufferData(gl.ARRAY_BUFFER, elements.shapes.subarray(0, elements.shapeCount * SHAPE_FLOATS), gl.STREAM_DRAW)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, elements.shapeCount)
+    }
+
+    gl.disable(gl.DEPTH_TEST)
+    gl.depthMask(false)
   }
 
   /** The ground and the inks as a row of squares at the foot of the frame, centred, clear of the chrome's corners. */
@@ -1156,6 +1353,8 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
         palette: { ground: hex(current.ground), inks: current.inks.map(hex) },
         sett: stripes,
         threads,
+        // Per layer of shapes: how many shapes and links this frame drew, or null for a layer of another pattern.
+        elements: laid.map((e) => e && { shapes: e.shapeCount, links: e.linkCount, tooFine: e.tooFine }),
         measured: measure(),
       }
     },
