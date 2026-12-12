@@ -33,6 +33,7 @@ import {
   type SettKind,
   type Source,
   type Voice,
+  WAVES,
 } from "@/experiments/patterns/settings"
 
 export type Rgb = [number, number, number]
@@ -331,7 +332,8 @@ uniform vec2 uShape[${HARMONICS}];
 uniform int uLattice;
 uniform float uVary;
 uniform int uUpper;
-uniform int uZigzag;
+uniform int uWave;
+uniform float uLinks;
 uniform int uMirror;
 uniform int uForm;
 uniform float uSides;
@@ -459,7 +461,57 @@ vec2 shown(int cls, int classes, vec2 key) {
 
 // A sine, or a triangle wave through the same peaks.
 float wave(float phase) {
-  return uZigzag == 1 ? asin(sin(phase)) * 2.0 / PI : sin(phase);
+  return uWave == 1 ? asin(sin(phase)) * 2.0 / PI : sin(phase);
+}
+
+// Distance from p to an axis-aligned segment, measured square, so a thick
+// stroke along it has square ends and square corners.
+float square(vec2 p, vec2 a, vec2 b) {
+  vec2 e = abs(p - clamp(p, min(a, b), max(a, b)));
+  return max(e.x, e.y);
+}
+
+// Distance from (x, v) to a stepped line centred on v = c: up at c + h for x
+// in [0, 1), down at c - h for [1, 2), with square risers between. Measured to
+// the path itself, so the risers are drawn as wide as the treads; offsetting
+// the line across itself, as the smooth and zigzag waves do, would leave a gap
+// at every riser.
+float stepped(vec2 p, float c, float h) {
+  float d = square(p, vec2(0.0, c + h), vec2(1.0, c + h));
+  d = min(d, square(p, vec2(1.0, c - h), vec2(2.0, c - h)));
+  d = min(d, square(p, vec2(0.0, c - h), vec2(0.0, c + h)));
+  d = min(d, square(p, vec2(1.0, c - h), vec2(1.0, c + h)));
+  return min(d, square(p, vec2(2.0, c - h), vec2(2.0, c + h)));
+}
+
+// One line of a family: its ink class, presence and width at this moment.
+vec3 lineAt(float idx, int k, float t) {
+  int parity = int(mod(idx, 2.0));
+  vec2 pw = shown(parity, 2, vec2(mod(idx, KEY), float(k)));
+  float w = clamp(pw.y * (1.0 + uMorph * 0.9 * sin(t * TAU * 0.2 + mod(idx, 12.0) * STEP + float(k) * 2.1)), 0.0, 0.98);
+  return vec3(float(parity), pw.x, w);
+}
+
+// The stepped family: the nearest of the three lines that can reach this point.
+vec4 steps(vec2 q, vec2 n, vec2 tg, int k, int base, float t) {
+  float h = uWobble * 0.35;
+  float phase = (float(k) * 1.7 + uMorph * t * TAU * 0.25) / PI;
+  float v = dot(q, n);
+  vec2 p = vec2(mod(dot(q, tg) + phase, 2.0), v);
+  float aa = length(fwidth(q)) * 0.7;
+  float best = 0.0;
+  int cls = 0;
+  for (int m = -1; m <= 1; m++) {
+    float idx = floor(v) + float(m);
+    vec3 line = lineAt(idx, k, t);
+    float d = stepped(p, idx + 0.5, h);
+    float c = (1.0 - smoothstep(line.z * 0.5 - aa, line.z * 0.5 + aa, d)) * line.y * clamp(line.z * 0.5 / aa, 0.0, 1.0);
+    if (c > best) {
+      best = c;
+      cls = int(line.x);
+    }
+  }
+  return vec4(ink(base + 2 * k + cls) * best, best);
 }
 
 vec4 lines(vec2 q, int base, float t) {
@@ -469,6 +521,11 @@ vec4 lines(vec2 q, int base, float t) {
     float a = float(k) * PI / float(uCross);
     vec2 n = vec2(cos(a), sin(a));
     vec2 tg = vec2(-n.y, n.x);
+    if (uWave == 2) {
+      vec4 st = steps(q, n, tg, k, base, t);
+      o = o * (1.0 - st.a) + st;
+      continue;
+    }
     float along = mod(dot(q, tg), 2.0);
     float s = dot(q, n) + uWobble * 0.35 * wave(along * PI + float(k) * 1.7 + uMorph * t * TAU * 0.25);
     float idx = floor(s);
@@ -590,6 +647,80 @@ float form(float th) {
   return 1.0 - depth + depth * abs(cos(n * a * 0.5));
 }
 
+// Where the shape of cell (cx, cy) sits.
+vec2 centreOf(float cx, float cy, float rh, float offset) {
+  return vec2(cx + 0.5 + offset * mod(cy, 2.0), (cy + 0.5) * rh);
+}
+
+// Which ink a cell's shape takes. Square: a two-ink checker. Brick and hex:
+// three inks, no two neighbours alike.
+int inkOf(float cx, float cy) {
+  return uLattice == 0 ? int(mod(cx + cy, 2.0)) : int(mod(cx - floor(cy / 2.0) - cy, 3.0));
+}
+
+// Coverage of the link from shape a to shape b, each given as its centre and
+// (presence, half-width, ink class): a tapered bar whose nearer end owns the
+// pixel, so each half of it fades and takes the ink of its own shape.
+vec2 link(vec2 q, vec2 a, vec2 b, vec3 ia, vec3 ib, float aa) {
+  vec2 ba = b - a;
+  float h = clamp(dot(q - a, ba) / dot(ba, ba), 0.0, 1.0);
+  float r = mix(ia.y, ib.y, h);
+  float d = length(q - a - ba * h) - r;
+  vec3 own = h < 0.5 ? ia : ib;
+  return vec2((1.0 - smoothstep(-aa, aa, d)) * own.x * clamp(r / aa, 0.0, 1.0), own.z);
+}
+
+// Lines from every shape to its neighbours on the same grid: right along the
+// row, and up to the one above on a square lattice or the two above on brick
+// and hex. Each shape's presence and weight are worked out once, for rows
+// -1..2 and five columns round the pixel, and shared by the links that meet it.
+vec4 links(vec2 q, int base, float rh, float offset, int classes, float aa) {
+  float cy0 = floor(q.y / rh);
+  float x0[4];
+  vec2 at[20];
+  vec3 info[20];
+  for (int j = 0; j < 4; j++) {
+    float cy = cy0 + float(j - 1);
+    x0[j] = floor(q.x - offset * mod(cy, 2.0));
+    for (int i = 0; i < 5; i++) {
+      float cx = x0[j] + float(i - 2);
+      vec2 key = vec2(mod(cx, KEY), mod(cy, KEY));
+      int which = inkOf(cx, cy);
+      float size = 1.0 + uVary * 0.3 * (hash(key.yx + 7.0) - 0.5);
+      vec2 pw = shown(which, classes, key);
+      at[j * 5 + i] = centreOf(cx, cy, rh, offset);
+      info[j * 5 + i] = vec3(pw.x, uLinks * 0.25 * pw.y * size, float(which));
+    }
+  }
+  float best = 0.0;
+  int cls = 0;
+  for (int j = 0; j < 3; j++) {
+    float cy = cy0 + float(j - 1);
+    for (int i = 1; i < 4; i++) {
+      int a = j * 5 + i;
+      float cx = x0[j] + float(i - 2);
+      // Up to three neighbours: right, then the one or two above.
+      for (int e = 0; e < 3; e++) {
+        int b = a + 1;
+        if (e > 0) {
+          if (uLattice == 0 && e == 2) continue;
+          // The column above: straight up on a square lattice, half a cell either side otherwise.
+          float x = uLattice == 0 ? at[a].x : at[a].x + (e == 1 ? -0.5 : 0.5);
+          int col = int(floor(x - 0.5 - offset * mod(cy + 1.0, 2.0) + 0.5) - x0[j + 1]) + 2;
+          if (col < 0 || col > 4) continue;
+          b = (j + 1) * 5 + col;
+        }
+        vec2 c = link(q, at[a], at[b], info[a], info[b], aa);
+        if (c.x > best) {
+          best = c.x;
+          cls = int(c.y);
+        }
+      }
+    }
+  }
+  return vec4(ink(base + cls) * best, best);
+}
+
 vec4 blobs(vec2 q, int base) {
   // Brick and hex offset every other row by half a cell; hex also closes the rows up.
   float rh = uLattice == 2 ? 0.8660254 : 1.0;
@@ -610,8 +741,7 @@ vec4 blobs(vec2 q, int base) {
       vec2 d = q - vec2(cx + 0.5 + ox, (cy + 0.5) * rh);
       float r = length(d);
       vec2 key = vec2(mod(cx, KEY), mod(cy, KEY));
-      // Square: a two-ink checker. Brick and hex: three inks, no two neighbours alike.
-      int which = uLattice == 0 ? int(mod(cx + cy, 2.0)) : int(mod(cx - floor(cy / 2.0) - cy, 3.0));
+      int which = inkOf(cx, cy);
       float spin = uVary * (hash(key) - 0.5) * TAU;
       float size = 1.0 + uVary * 0.3 * (hash(key.yx + 7.0) - 0.5);
       float th = atan(d.y, d.x) + spin;
@@ -631,7 +761,10 @@ vec4 blobs(vec2 q, int base) {
       cov = max(cov, c);
     }
   }
-  return vec4(col * cov, cov);
+  vec4 shapes = vec4(col * cov, cov);
+  if (uLinks <= 0.0) return shapes;
+  // The links lie behind the shapes they join.
+  return links(q, base, rh, offset, classes, aa) * (1.0 - cov) + shapes;
 }
 
 void main() {
@@ -738,7 +871,8 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     "uLattice",
     "uVary",
     "uUpper",
-    "uZigzag",
+    "uWave",
+    "uLinks",
     "uMirror",
     "uForm",
     "uSides",
@@ -890,7 +1024,8 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     gl.uniform1i(at.uLattice, LATTICES.indexOf(settings.lattice))
     gl.uniform1f(at.uVary, settings.vary)
     gl.uniform1i(at.uUpper, settings.upper === "same" ? -1 : MODES.indexOf(settings.upper))
-    gl.uniform1i(at.uZigzag, settings.wave === "zigzag" ? 1 : 0)
+    gl.uniform1i(at.uWave, WAVES.indexOf(settings.wave))
+    gl.uniform1f(at.uLinks, settings.links)
     gl.uniform1i(at.uMirror, settings.sett === "even" ? 0 : 1)
     gl.uniform1i(at.uForm, FORMS.indexOf(settings.form))
     gl.uniform1f(at.uSides, settings.sides)

@@ -42,6 +42,18 @@ build could not answer. This file holds the traps.
   the seeded blot, or a circle, polygon, star, flower or seeded motif (the
   blot's first three harmonics at multiples of `sides`). Every geometric form
   has its points at 1 and goes from a circle at wobble 0 to its sharpest at 1.
+- **Stepped lines are measured to the path, not offset across it.** Smooth and
+  zigzag waves shift each line sideways (`s = v + wave`), which is fine while
+  the line has no vertical part; a step's riser would come out as a gap.
+  `steps()` instead takes the nearest of three lines by square (L∞) distance
+  to five axis-aligned segments a period, so corners and risers are square.
+- **Links join each shape to its neighbours** (`links()` in the shader): right
+  along the row, and up to one (square) or two (brick, hex) in the row above.
+  Each shape's presence and weight are worked out once for a 4×5 block of cells
+  round the pixel and shared by the links that meet it. A link tapers from one
+  shape's width to the other's and its nearer end owns the pixel, so each half
+  takes its shape's ink and fades with it. Links off costs nothing: `blobs()`
+  returns before calling it.
 - **The oscillators are the section's** (`oscillator.ts`, `kit/oscillators.ts`,
   `docs/adr/20261206-the-oscillator-is-a-base-element.md`). Five routes:
   angle, offset and hue are one value for the scene, computed on the CPU by

@@ -41,7 +41,7 @@ export type Harmony = "mono" | "accent" | "analogous" | "complementary" | "split
 export type Ground = "dark" | "light" | "tint"
 export type Lattice = "square" | "brick" | "hex"
 export type Upper = "same" | Mode
-export type Wave = "sine" | "zigzag"
+export type Wave = "sine" | "zigzag" | "steps"
 export type SettKind = "seeded" | "even"
 /** A shape's outline: the seeded amorphous one, or a geometric one. */
 export type Form = "blob" | "circle" | "polygon" | "star" | "flower" | "motif"
@@ -71,7 +71,7 @@ export type Settings = {
   thread: number
   /** Lines: how far they wave. Shapes: how far from a circle. */
   wobble: number
-  /** Lines: whether they wave smoothly or zigzag. */
+  /** Lines: whether they wave smoothly, zigzag or step. */
   wave: Wave
   /** Tartan: stripes of the seed's widths and inks, mirrored as a sett is, or even stripes alternating with the ground. */
   sett: SettKind
@@ -83,6 +83,8 @@ export type Settings = {
   form: Form
   /** Shapes: the polygon's sides, the star's points, the flower's petals, the motif's symmetry. */
   sides: number
+  /** Shapes: how thick the lines joining each shape to its neighbours are, against the shape. */
+  links: number
   /** How much of each shape, line or ribbon shows: 1 all of it, 0 none. */
   presence: number
   /** The least of the pattern that stays: the most visible set of elements is never let below this. */
@@ -188,7 +190,7 @@ export const HARMONIES: Harmony[] = ["mono", "accent", "analogous", "complementa
 export const GROUNDS: Ground[] = ["dark", "light", "tint"]
 export const LATTICES: Lattice[] = ["square", "brick", "hex"]
 export const UPPERS: Upper[] = ["same", "lines", "weave", "tartan", "blobs"]
-export const WAVES: Wave[] = ["sine", "zigzag"]
+export const WAVES: Wave[] = ["sine", "zigzag", "steps"]
 export const SETTS: SettKind[] = ["seeded", "even"]
 export const FORMS: Form[] = ["blob", "circle", "polygon", "star", "flower", "motif"]
 export const VOICES: Voice[] = ["scene", "ink", "each"]
@@ -411,8 +413,9 @@ export const CONTROLS: Control[] = [
     options: [
       { value: "sine", label: "smooth" },
       { value: "zigzag", label: "zigzag" },
+      { value: "steps", label: "steps" },
     ],
-    hint: "Lines: whether a wobbling line waves smoothly or zigzags, which at full wobble is a chevron.",
+    hint: "Lines: whether a wobbling line waves smoothly, zigzags, which at full wobble is a chevron, or steps up and down square, as a battlement or a fret does. Wobble sets how high each step is.",
     inert: (settings: Settings) => !uses(settings, "lines") || settings.wobble === 0,
   },
   {
@@ -468,6 +471,18 @@ export const CONTROLS: Control[] = [
     format: (v) => String(Math.round(v)),
     hint: "Shapes: the polygon's sides, the star's points, the flower's petals, or how many times the motif repeats round its centre.",
     inert: (settings: Settings) => !uses(settings, "blobs") || settings.form === "blob" || settings.form === "circle",
+  },
+  {
+    kind: "slider",
+    key: "links",
+    label: "links",
+    group: "pattern",
+    min: 0,
+    max: 1,
+    step: 0.01,
+    format: unit,
+    hint: "Shapes: a line from each shape to each of its neighbours, on the same grid, behind the shapes. Each half of a line is its shape's ink and tapers with its shape, so it fades, swells and shrinks as its shape does. 0 is none; 1 is as wide as a shape's radius.",
+    inert: (settings: Settings) => !uses(settings, "blobs"),
   },
   {
     kind: "slider",
@@ -830,6 +845,7 @@ export const DEFAULT_SETTINGS: Settings = {
   swatches: false,
   form: "blob",
   sides: 6,
+  links: 0,
   presence: 1,
   hold: 0.3,
   osc1Shape: "sine",
@@ -881,6 +897,7 @@ export const TRACKS: Partial<Record<NumericKey, Track>> = {
   morph: { min: 0, max: 1, step: 0.01 },
   spin: { min: 0, max: 30, step: 0.5 },
   sides: { min: 3, max: 12, step: 1 },
+  links: { min: 0, max: 1, step: 0.01 },
   presence: { min: 0, max: 1, step: 0.01 },
   hold: { min: 0, max: 1, step: 0.01 },
   osc1Period: OSC_PERIOD_TRACK,
@@ -986,7 +1003,8 @@ export const REGISTRY: readonly Slot[] = [
   { key: "vary", kind: "num", grid: 0.01, origin: 0, bits: 7 },
   { key: "swatches", kind: "bool" },
   { key: "upper", kind: "enum", options: ["same", "lines", "weave", "tartan", "blobs"] },
-  { key: "wave", kind: "enum", options: ["sine", "zigzag"] },
+  // Retired 2026-12-12: wave gained steps. Appended below.
+  { key: "wave", kind: "enum", options: ["sine", "zigzag"], retired: true },
   { key: "sett", kind: "enum", options: ["seeded", "even"] },
   { key: "form", kind: "enum", options: ["blob", "circle", "polygon", "star", "flower", "motif"] },
   { key: "sides", kind: "num", grid: 1, origin: 3, bits: 4 },
@@ -1009,6 +1027,8 @@ export const REGISTRY: readonly Slot[] = [
   { key: "hueTo", kind: "num", grid: 1, origin: 0, bits: 9 },
   { key: "weightTo", kind: "num", grid: 0.01, origin: 0, bits: 7 },
   { key: "hold", kind: "num", grid: 0.01, origin: 0, bits: 7 },
+  { key: "wave", kind: "enum", options: ["sine", "zigzag", "steps"] },
+  { key: "links", kind: "num", grid: 0.01, origin: 0, bits: 7 },
 ]
 
 export const { settingsToQuery, urlForSettings, settingsFromQuery, namesASetting } = packedAddress<Settings>({

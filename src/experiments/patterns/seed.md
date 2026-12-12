@@ -30,6 +30,11 @@ direction as it arrives. Verbatim. This file faces inward and records him;
 > another disappears and they keep yo-yoing between. so in pebbles, for example
 > one pebble would fade out while the other fades in.
 
+## 2026-12-12 — stepped lines, and shapes with lines
+
+> is there a configuration that would allow for stepped line patterns or
+> zigzags? or a combination of shapes and matching lines
+
 ## Open questions
 
 The session's, not his. What was assumed, and what would settle it.
