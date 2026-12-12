@@ -628,10 +628,21 @@ exports[`patterns > has not edited a slot in place 1`] = `
   "spin num grid=0.5 origin=0 bits=6",
   "seed num grid=1 origin=0 bits=20",
   "timescale num grid=0.001 origin=0.1 bits=14",
+  "harmony enum mono|accent|analogous|complementary|split|triad|square|bw",
+  "lattice enum square|brick|hex",
+  "vary num grid=0.01 origin=0 bits=7",
+  "swatches bool",
+  "upper enum same|lines|weave|tartan|blobs",
+  "wave enum sine|zigzag",
+  "sett enum seeded|even",
 ]
 `;
 
-exports[`patterns > retires a slot by appending to the retired list, never by editing one 1`] = `[]`;
+exports[`patterns > retires a slot by appending to the retired list, never by editing one 1`] = `
+[
+  "13 harmony",
+]
+`;
 
 exports[`psyxels > has not edited a slot in place 1`] = `
 [
