@@ -341,14 +341,16 @@ file. Patterns shipped without one on 2026-12-12, and he set the default the
 next day: "if nothing is specified, we at least push the primary preset there".
 Anything past the primary is his to name, or to hand to you.
 
-**The wall is a motion-graphics showcase, so what goes on it moves.** When he
-asks you to choose the scenes, measure how much each preset moves before
-picking, and take the ones that move most. A scene that is good and holds
+**The wall is a motion-graphics showcase, so what goes on it changes.** When he
+asks you to choose the scenes, measure how much each preset changes before
+picking, and take the ones that change most. A scene that is good and holds
 still does not belong there: "burba, plaid and other fabric patterns are
-static and don't make sense for a motion graphics showcase". Two kinds of
-motion are not the same. A whole picture sliding past changes a lot of pixels,
-and it still reads as a still picture being panned. So measure the change with
-the drift stopped as well as the change as shown.
+static and don't make sense for a motion graphics showcase". **Sliding is not
+change**: "i'm more interested in the change of pattern, and motion across
+the screen doesn't count as change". A picture panning past changes many
+pixels and is still a still. So measure with the drift stopped. Judge each
+scene by what it does, not by its kind: houndstooth is a fabric too, and his
+words for it were "here it changes".
 
 **What is not yours:** everything else inside `src/showcase/`. It is owned end
 to end, and `src/showcase/AGENTS.md` asserts that boundary deliberately rather

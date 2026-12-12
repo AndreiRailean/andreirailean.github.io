@@ -105,8 +105,9 @@ only a runner something names is copied into the store; **amending** a piece obl
 whether published scenes move, and the answer is usually no, because the freeze
 is the guarantee; and **what goes on the wall is Andrei's call**. When he asks
 for a piece's pull request and names no scenes, its primary goes on the wall
-in that pull request. When he hands you the choice, pick the scenes that move
-most, measured, since the wall is motion graphics. Entries in `wall.ts` are
+in that pull request. When he hands you the choice, pick the scenes whose
+pattern changes most, measured with the drift stopped. The wall is motion
+graphics, and sliding across the screen does not count as change. Entries in `wall.ts` are
 the only edit inside `src/showcase/` that is yours. The rest is owned end to
 end, so ask rather than reach. `docs/agents/experiment-writer.md` has the
 detail.
