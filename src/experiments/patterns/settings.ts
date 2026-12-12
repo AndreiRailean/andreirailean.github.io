@@ -21,8 +21,9 @@ export { keysOf } from "@/experiments/kit/controls"
  * turned about one hue, not from the hues near it.
  */
 export type Mode = "lines" | "weave" | "tartan" | "blobs"
-export type Harmony = "mono" | "analogous" | "complementary" | "split" | "triad" | "square" | "bw"
+export type Harmony = "mono" | "accent" | "analogous" | "complementary" | "split" | "triad" | "square" | "bw"
 export type Ground = "dark" | "light" | "tint"
+export type Lattice = "square" | "brick" | "hex"
 
 export type Settings = {
   /** Which pattern: lines, woven ribbons, a tartan sett, or repeated amorphous shapes. */
@@ -41,6 +42,10 @@ export type Settings = {
   thread: number
   /** Lines: how far they wave. Shapes: how far from a circle. */
   wobble: number
+  /** Shapes: how the cells are laid — in squares, in rows offset by half, or in a hexagonal lattice. */
+  lattice: Lattice
+  /** Shapes: how far each cell's shape is turned and sized from its neighbours'. */
+  vary: number
   /** Copies of the pattern laid over each other. */
   layers: number
   /** Each layer's repeat against the one below it. */
@@ -71,18 +76,21 @@ export type Settings = {
   morph: number
   /** How fast the whole harmony turns round the wheel, in degrees a second. */
   spin: number
+  /** Whether the palette is shown as swatches at the foot of the frame. */
+  swatches: boolean
   seed: number
   /** The speed control's value: a multiple of `CLOCK_RATE`. The kit's — `kit/speed.ts`. */
   timescale: number
 }
 
-export type NumericKey = Exclude<keyof Settings, "mode" | "harmony" | "ground">
+export type NumericKey = Exclude<keyof Settings, "mode" | "harmony" | "ground" | "lattice" | "swatches">
 
 export type Control = KitControl<string & keyof Settings>
 
 export const MODES: Mode[] = ["lines", "weave", "tartan", "blobs"]
-export const HARMONIES: Harmony[] = ["mono", "analogous", "complementary", "split", "triad", "square", "bw"]
+export const HARMONIES: Harmony[] = ["mono", "accent", "analogous", "complementary", "split", "triad", "square", "bw"]
 export const GROUNDS: Ground[] = ["dark", "light", "tint"]
+export const LATTICES: Lattice[] = ["square", "brick", "hex"]
 
 const SEED_BOUNDS = { min: 0, max: 999_999 }
 
@@ -189,6 +197,31 @@ export const CONTROLS: Control[] = [
     inert: (settings: Settings) => settings.mode !== "lines" && settings.mode !== "blobs",
   },
   {
+    kind: "choice",
+    key: "lattice",
+    label: "lattice",
+    group: "pattern",
+    options: [
+      { value: "square", label: "square" },
+      { value: "brick", label: "brick" },
+      { value: "hex", label: "hex" },
+    ],
+    hint: "Shapes: how the cells are laid. Square puts them in rows and columns, two inks in a checker. Brick offsets every other row by half a cell, as a half-drop repeat does. Hex closes the rows up so every shape has six neighbours at the same distance, in three inks.",
+    inert: (settings: Settings) => settings.mode !== "blobs",
+  },
+  {
+    kind: "slider",
+    key: "vary",
+    label: "vary",
+    group: "pattern",
+    min: 0,
+    max: 1,
+    step: 0.01,
+    format: unit,
+    hint: "Shapes: how far each cell's shape is turned and sized away from its neighbours'. 0 repeats one shape exactly; 1 turns each at random, so the repeat is in the shape rather than its placing.",
+    inert: (settings: Settings) => settings.mode !== "blobs",
+  },
+  {
     kind: "slider",
     key: "layers",
     label: "layers",
@@ -255,6 +288,7 @@ export const CONTROLS: Control[] = [
     stacked: true,
     options: [
       { value: "mono", label: "one hue" },
+      { value: "accent", label: "one hue and an accent" },
       { value: "analogous", label: "analogous" },
       { value: "complementary", label: "complementary" },
       { value: "split", label: "split complementary" },
@@ -262,7 +296,7 @@ export const CONTROLS: Control[] = [
       { value: "square", label: "square" },
       { value: "bw", label: "black and white" },
     ],
-    hint: "How the inks are chosen round the wheel from the hue. One hue: gradations of it, in lightness. Analogous: it and its neighbours 30° either side. Complementary: it and its opposite. Split: it and the two either side of its opposite. Triad: three, 120° apart. Square: four, 90° apart. Black and white: no hue at all.",
+    hint: "How the inks are chosen round the wheel from the hue. One hue: gradations of it, in lightness. One hue and an accent: four gradations and its opposite, for a stripe or a ribbon here and there. Analogous: it and its neighbours 30° either side. Complementary: it and its opposite. Split: it and the two either side of its opposite. Triad: three, 120° apart. Square: four, 90° apart. Black and white: no hue at all.",
   },
   {
     kind: "slider",
@@ -367,6 +401,14 @@ export const CONTROLS: Control[] = [
     hint: "How fast the whole harmony turns round the wheel. The inks keep their relationship to each other while every one of them moves.",
     inert: (settings: Settings) => settings.harmony === "bw",
   },
+  {
+    kind: "toggle",
+    key: "swatches",
+    label: "swatches",
+    group: "colour",
+    labels: ["hidden", "shown"],
+    hint: "Shows the ground and the five inks as swatches at the foot of the frame, so the harmony can be read apart from the pattern.",
+  },
   /* @__PURE__ */ timescaleControl(),
 ]
 
@@ -379,6 +421,8 @@ export const DEFAULT_SETTINGS: Settings = {
   stripes: 6,
   thread: 3,
   wobble: 0.4,
+  lattice: "square",
+  vary: 0,
   layers: 1,
   ratio: 1.62,
   shift: 0.5,
@@ -394,6 +438,7 @@ export const DEFAULT_SETTINGS: Settings = {
   evolve: 0.3,
   morph: 0.3,
   spin: 0,
+  swatches: false,
   seed: 1,
   timescale: 1,
 }
@@ -407,6 +452,7 @@ export const TRACKS: Partial<Record<NumericKey, Track>> = {
   stripes: { min: 2, max: 12, step: 1 },
   thread: { min: 1, max: 16, step: 0.5 },
   wobble: { min: 0, max: 1, step: 0.01 },
+  vary: { min: 0, max: 1, step: 0.01 },
   layers: { min: 1, max: 3, step: 1 },
   ratio: { min: 0.5, max: 2, step: 0.01 },
   shift: { min: 0, max: 1, step: 0.01 },
@@ -442,6 +488,8 @@ export function normalizeSettings(patch: Partial<Settings>, base: Settings = DEF
     mode: oneOf(MODES, merged.mode, base.mode),
     harmony: oneOf(HARMONIES, merged.harmony, base.harmony),
     ground: oneOf(GROUNDS, merged.ground, base.ground),
+    lattice: oneOf(LATTICES, merged.lattice, base.lattice),
+    swatches: typeof merged.swatches === "boolean" ? merged.swatches : base.swatches,
   }
 
   for (const [key, bound] of Object.entries(BOUNDS) as [NumericKey, { min: number; max: number }][]) {
@@ -468,7 +516,13 @@ export const REGISTRY: readonly Slot[] = [
   { key: "shift", kind: "num", grid: 0.01, origin: 0, bits: 7 },
   { key: "turn", kind: "num", grid: 1, origin: 0, bits: 7 },
   { key: "veil", kind: "num", grid: 0.01, origin: 0, bits: 7 },
-  { key: "harmony", kind: "enum", options: ["mono", "analogous", "complementary", "split", "triad", "square", "bw"] },
+  // Retired 2026-12-12: accent joined the options. Appended below.
+  {
+    key: "harmony",
+    kind: "enum",
+    options: ["mono", "analogous", "complementary", "split", "triad", "square", "bw"],
+    retired: true,
+  },
   { key: "hue", kind: "num", grid: 1, origin: 0, bits: 9 },
   { key: "chroma", kind: "num", grid: 0.005, origin: 0, bits: 6 },
   { key: "light", kind: "num", grid: 0.01, origin: 0.2, bits: 7 },
@@ -481,6 +535,10 @@ export const REGISTRY: readonly Slot[] = [
   { key: "seed", kind: "num", grid: 1, origin: 0, bits: 20 },
   // The kit's speed control — `kit/speed.ts`.
   TIMESCALE_SLOT,
+  { key: "harmony", kind: "enum", options: ["mono", "accent", "analogous", "complementary", "split", "triad", "square", "bw"] },
+  { key: "lattice", kind: "enum", options: ["square", "brick", "hex"] },
+  { key: "vary", kind: "num", grid: 0.01, origin: 0, bits: 7 },
+  { key: "swatches", kind: "bool" },
 ]
 
 export const { settingsToQuery, urlForSettings, settingsFromQuery, namesASetting } = packedAddress<Settings>({

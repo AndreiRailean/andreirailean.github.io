@@ -21,7 +21,7 @@ import { wrapHue } from "@/experiments/simulation/colour"
 import { context2d, fitCanvas } from "@/experiments/simulation/canvas"
 import { steadyLoop } from "@/experiments/simulation/loop"
 import { hashSeed, makeRng } from "@/experiments/random"
-import { CLOCK_RATE, MODES, type Harmony, type Settings } from "@/experiments/patterns/settings"
+import { CLOCK_RATE, LATTICES, MODES, type Harmony, type Settings } from "@/experiments/patterns/settings"
 
 export type Rgb = [number, number, number]
 
@@ -84,7 +84,7 @@ function ink(l: number, c: number, hue: number): Rgb {
 }
 
 /** Each harmony's hues, as turns from the base hue in degrees. */
-export const HUES: Record<Exclude<Harmony, "bw">, readonly number[]> = {
+export const HUES: Record<Exclude<Harmony, "bw" | "accent">, readonly number[]> = {
   mono: [0],
   analogous: [0, -30, 30],
   complementary: [0, 180],
@@ -120,20 +120,29 @@ export function palette(settings: Settings, turn = 0): Palette {
     return { ground: grey(groundL), inks }
   }
 
-  const hues = HUES[settings.harmony]
   const inks: Rgb[] = []
+  if (settings.harmony === "accent") {
+    // Four gradations of the hue, and its opposite at the middle lightness in
+    // the fourth place, which is where a second line, a weft ribbon or the
+    // second layer's shapes reach it — present, never the main ink.
+    for (const step of [0, -1, 1, -0.5]) inks.push(ink(light + (spread / 2) * step, chroma, hue))
+    inks.splice(3, 0, ink(light, chroma, hue + 180))
+    inks.length = INKS
+    return { ground: groundOf(settings, hue), inks }
+  }
+  const hues = HUES[settings.harmony]
   for (let k = 0; k < INKS; k++) {
     const pass = Math.floor(k / hues.length)
     const h = hue + hues[k % hues.length]!
     inks.push(ink(light + (spread / 2) * STEPS[pass]!, chroma, h))
   }
-  const groundInk =
-    ground === "dark"
-      ? ink(0.14, Math.min(0.03, chroma * 0.25), hue)
-      : ground === "light"
-        ? ink(0.96, Math.min(0.02, chroma * 0.15), hue)
-        : ink(0.3, chroma * 0.7, hue)
-  return { ground: groundInk, inks }
+  return { ground: groundOf(settings, hue), inks }
+}
+
+function groundOf({ ground, chroma }: Settings, hue: number): Rgb {
+  if (ground === "dark") return ink(0.14, Math.min(0.03, chroma * 0.25), hue)
+  if (ground === "light") return ink(0.96, Math.min(0.02, chroma * 0.15), hue)
+  return ink(0.3, chroma * 0.7, hue)
 }
 
 /** A neutral grey at OKLCH lightness `l`, as sRGB. */
@@ -171,6 +180,22 @@ export function sett(seed: number, count: number): Stripe[] {
 
 /** A shape's outline: `HARMONICS` sines round the circle, each with an amplitude, a phase and a rate. */
 export type Harmonic = { amp: number; phase: number; rate: number }
+
+/** The sett's widths at evolve time `t`, each breathing on its own phase, as shares of half the sett. */
+export function settAt(stripes: Stripe[], morph: number, t: number): Stripe[] {
+  const widths = stripes.map((s, k) => s.width * (1 + morph * 0.7 * Math.sin(t * Math.PI * 2 * 0.12 + k * 1.9)))
+  const total = widths.reduce((sum, w) => sum + w, 0)
+  return stripes.map((s, k) => ({ width: widths[k]! / total, ink: s.ink }))
+}
+
+/** Each harmonic's amplitude and phase at evolve time `t`. Morph 0 holds the seeded outline. */
+export function shapeAt(harmonics: Harmonic[], morph: number, t: number): { amp: number; phase: number }[] {
+  const TAU = Math.PI * 2
+  return harmonics.map((h, k) => ({
+    amp: h.amp * (1 + morph * 0.8 * Math.sin(t * TAU * 0.06 * (k + 1) * h.rate + h.phase * 2)),
+    phase: h.phase + morph * 2.5 * Math.sin(t * TAU * 0.08 * h.rate + h.phase),
+  }))
+}
 
 export function shape(seed: number): Harmonic[] {
   const rng = makeRng(hashSeed(seed, 2))
@@ -215,7 +240,9 @@ uniform vec2 uDrift[3];
 uniform vec3 uInks[${INKS}];
 uniform vec3 uGround;
 uniform vec2 uSett[${MAX_STRIPES}];
-uniform vec3 uShape[${HARMONICS}];
+uniform vec2 uShape[${HARMONICS}];
+uniform int uLattice;
+uniform float uVary;
 
 out vec4 outColor;
 
@@ -280,34 +307,25 @@ vec4 weave(vec2 q, int base, float t) {
   return o * (1.0 - cTop) + vec4(top * cTop, cTop);
 }
 
-float settWidth(int k, float t) {
-  return uSett[k].x * (1.0 + uMorph * 0.7 * sin(t * TAU * 0.12 + float(k) * 1.9));
-}
-
-vec3 stripe(float x, float t, int base) {
-  float total = 0.0;
-  for (int k = 0; k < ${MAX_STRIPES}; k++) {
-    if (k >= uStripes) break;
-    total += settWidth(k, t);
-  }
+// The widths arrive already breathing and summing to 1, from settAt.
+vec3 stripe(float x, int base) {
   // Half a sett is one repeat; the other half is its mirror.
   float pos = mod(x, 2.0);
   if (pos > 1.0) pos = 2.0 - pos;
-  pos *= total;
   float acc = 0.0;
   int c = 0;
   for (int k = 0; k < ${MAX_STRIPES}; k++) {
     if (k >= uStripes) break;
-    acc += settWidth(k, t);
+    acc += uSett[k].x;
     c = int(uSett[k].y);
     if (pos <= acc) break;
   }
   return c >= ${INKS} ? uGround : ink(base + c);
 }
 
-vec4 tartan(vec2 q, float s, int base, float t) {
-  vec3 warp = stripe(q.x, t, base);
-  vec3 weft = stripe(q.y, t, base);
+vec4 tartan(vec2 q, float s, int base) {
+  vec3 warp = stripe(q.x, base);
+  vec3 weft = stripe(q.y, base);
   float th = uThread / s;
   vec2 tc = floor(q / th);
   vec2 tf = fract(q / th) - 0.5;
@@ -320,38 +338,45 @@ vec4 tartan(vec2 q, float s, int base, float t) {
   return vec4(mix(mixed, woven, smoothstep(1.0, 2.5, uThread * uDpr)), 1.0);
 }
 
-float outline(float th, float t) {
+// The outline at this moment arrives from shapeAt: an amplitude and a phase per harmonic.
+float outline(float th) {
   float r = 0.0;
-  for (int k = 0; k < ${HARMONICS}; k++) {
-    vec3 h = uShape[k];
-    float kk = float(k + 1);
-    float phase = h.y + uMorph * 2.5 * sin(t * TAU * 0.08 * h.z + h.y);
-    float amp = h.x * (1.0 + uMorph * 0.8 * sin(t * TAU * 0.06 * kk * h.z + h.y * 2.0));
-    r += amp * sin(kk * th + phase);
-  }
+  for (int k = 0; k < ${HARMONICS}; k++) r += uShape[k].x * sin(float(k + 1) * th + uShape[k].y);
   return clamp(r, -0.8, 1.0);
 }
 
-vec4 blobs(vec2 q, int base, float t) {
-  vec2 cell = floor(q);
-  vec2 f = fract(q) - 0.5;
+float hash(vec2 c) {
+  return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+vec4 blobs(vec2 q, int base) {
+  // Brick and hex offset every other row by half a cell; hex also closes the rows up.
+  float rh = uLattice == 2 ? 0.8660254 : 1.0;
+  float offset = uLattice == 0 ? 0.0 : 0.5;
   float aa = length(fwidth(q));
+  float cy0 = floor(q.y / rh);
   float cov = 0.0;
   float best = -1e9;
   vec3 col = vec3(0.0);
   // The same shape in every cell; a large one reaches into its neighbours and joins them.
   for (int j = -1; j <= 1; j++) {
+    float cy = cy0 + float(j);
+    float ox = offset * mod(cy, 2.0);
+    float cx0 = floor(q.x - ox);
     for (int i = -1; i <= 1; i++) {
-      vec2 o = vec2(float(i), float(j));
-      vec2 d = f - o;
+      float cx = cx0 + float(i);
+      vec2 d = q - vec2(cx + 0.5 + ox, (cy + 0.5) * rh);
       float r = length(d);
-      float R = uWeight * 0.5 * (1.0 + uWobble * 0.9 * outline(atan(d.y, d.x), t));
+      float spin = uVary * (hash(vec2(cx, cy)) - 0.5) * TAU;
+      float size = 1.0 + uVary * 0.3 * (hash(vec2(cy, cx) + 7.0) - 0.5);
+      float R = uWeight * 0.5 * size * (1.0 + uWobble * 0.9 * outline(atan(d.y, d.x) + spin));
       float c = 1.0 - smoothstep(R - aa, R + aa, r);
       cov = max(cov, c);
       if (R - r > best) {
         best = R - r;
-        vec2 nc = cell + o;
-        col = ink(base + int(mod(nc.x + nc.y, 2.0)));
+        // Square: a two-ink checker. Brick and hex: three inks, no two neighbours alike.
+        int which = uLattice == 0 ? int(mod(cx + cy, 2.0)) : int(mod(cx - floor(cy / 2.0) - cy, 3.0));
+        col = ink(base + which);
       }
     }
   }
@@ -370,8 +395,8 @@ void main() {
     vec4 o;
     if (uMode == 0) o = lines(q, base, uTime);
     else if (uMode == 1) o = weave(q, base, uTime);
-    else if (uMode == 2) o = tartan(q, s, base, uTime);
-    else o = blobs(q, base, uTime);
+    else if (uMode == 2) o = tartan(q, s, base);
+    else o = blobs(q, base);
     float v = i == 0 ? 1.0 : uVeil;
     colour = colour * (1.0 - o.a * v) + o.rgb * v;
   }
@@ -431,6 +456,8 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     "uGround",
     "uSett",
     "uShape",
+    "uLattice",
+    "uVary",
   ] as const
   const at = Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)])) as Record<
     (typeof names)[number],
@@ -501,19 +528,42 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     gl.uniform3fv(at.uInks, current.inks.flat())
     gl.uniform3fv(at.uGround, current.ground)
     const settData = new Float32Array(MAX_STRIPES * 2)
-    stripes.forEach((s, k) => {
+    settAt(stripes, settings.morph, time).forEach((s, k) => {
       settData[2 * k] = s.width
       settData[2 * k + 1] = s.ink
     })
     gl.uniform2fv(at.uSett, settData)
-    gl.uniform3fv(
+    gl.uniform2fv(
       at.uShape,
-      harmonics.flatMap((h) => [h.amp, h.phase, h.rate]),
+      shapeAt(harmonics, settings.morph, time).flatMap((h) => [h.amp, h.phase]),
     )
+    gl.uniform1i(at.uLattice, LATTICES.indexOf(settings.lattice))
+    gl.uniform1f(at.uVary, settings.vary)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.drawImage(offscreen, 0, 0)
+    if (settings.swatches) drawSwatches()
+  }
+
+  /** The ground and the inks as a row of squares at the foot of the frame, centred, clear of the chrome's corners. */
+  function drawSwatches() {
+    const side = 26
+    const gap = 6
+    const all = [current.ground, ...current.inks]
+    const span = all.length * side + (all.length - 1) * gap
+    const x0 = (width - span) / 2
+    const y0 = height - side - 22
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.lineWidth = 1
+    ctx.strokeStyle = "rgb(128 128 128 / 60%)"
+    all.forEach((c, k) => {
+      // The ground's swatch stands a little apart: it lies under the inks and is not one of them.
+      const x = x0 + k * (side + gap) + (k > 0 ? gap : 0)
+      ctx.fillStyle = hex(c)
+      ctx.fillRect(x, y0, side, side)
+      ctx.strokeRect(x + 0.5, y0 + 0.5, side - 1, side - 1)
+    })
   }
 
   function onResize() {
