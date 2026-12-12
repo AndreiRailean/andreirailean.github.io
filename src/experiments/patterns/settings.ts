@@ -392,7 +392,7 @@ export const CONTROLS: Control[] = [
       { value: "camel", label: "camel check" },
       { value: "stewart", label: "red plaid" },
     ],
-    hint: "Tartan: seeded draws each stripe's width and ink from the seed and mirrors them, as a tartan's sett is. Even makes every stripe the same width, alternating the ground with the inks, and does not mirror: two even stripes in black and white, at four threads a stripe, is houndstooth. Camel check and red plaid are written out thread by thread: a camel ground crossed by triple black bars with a white and a red line, and a red plaid with navy, black and green bars and yellow and white lines, in the manner of the Burberry check and a royal Stewart.",
+    hint: "Tartan: seeded draws each stripe's width and ink from the seed and mirrors them, as a tartan's sett is. Even makes every stripe the same width, alternating the ground with the inks, and does not mirror: two even stripes in black and white, at four threads a stripe, is houndstooth. Camel check and red plaid are written out thread by thread: a camel ground crossed by triple black bars with a white and a red line, and a red plaid with navy, black and green bars and yellow and white lines, the second in the manner of a royal Stewart.",
     inert: (settings: Settings) => settings.mode !== "tartan" && settings.upper !== "tartan",
   },
   {

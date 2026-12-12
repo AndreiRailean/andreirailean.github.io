@@ -84,6 +84,7 @@ export const SLUGS = [
   "hexgrid",
   "kaleidoscope",
   "melting",
+  "patterns",
   "psyxels",
   "starry-night",
   "streakers",

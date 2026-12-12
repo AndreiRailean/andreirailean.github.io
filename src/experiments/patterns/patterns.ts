@@ -129,7 +129,7 @@ export const NAMED: Record<
   { half: readonly (readonly [number, number])[]; dyes: readonly Dye[] }
 > = {
   // A camel ground crossed by bars of three black stripes, with a white line
-  // and a red one between them: the Burberry check's arrangement.
+  // and a red one between them: a classic camel check's arrangement.
   camel: {
     dyes: [
       [0.74, 0.07, 75],
