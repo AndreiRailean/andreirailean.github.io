@@ -207,6 +207,18 @@ A screenshot of that scene looks like a reasonable piece. `src/experiments/AGENT
 already says almost every bug in this section was invisible in a screenshot;
 this is that rule applied at minute thirty rather than at review.
 
+**Frame time is one of those numbers, per preset.** Before handing over a new
+preset or a new mode, read his window and DPR from `.astro/bridge.jsonl` and
+time each new preset at that size. Run a piece that holds 60 fps on his
+machine in the same run, as the control. Say the number when you hand the
+preset over. Once he has the page open, `?trace=1` makes the bridge record his
+own frame pacing every two seconds (median, p95, worst and draw time), and
+`pnpm run bridge trace <piece>` reads it. Patterns handed over its shapes and
+links presets unmeasured. He found them first: "beads, molecules and lattice
+make my computer struggle to animate it smoothly". The browser suite then
+failed on wavy. A probe in the same software renderer measured wavy at 1.7 fps,
+against kaleidoscope's 50.9 in the same run.
+
 **Then, after he has interacted with it:** the about page reading its theme off
 `PRESETS[0]`, `about.md` without its `poster:` line, the four registration points
 (`SLUGS`, `PIECES`, `EXPECTED`, `NOTES`), **the piece's own `AGENTS.md`** holding
