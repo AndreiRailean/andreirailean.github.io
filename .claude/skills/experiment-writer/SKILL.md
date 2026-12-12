@@ -103,9 +103,14 @@ answer go here too — not into a message to him.
 follow: `pnpm run runners` builds into `.runners/` but does **not** publish —
 only a runner something names is copied into the store; **amending** a piece obliges you to _ask_
 whether published scenes move, and the answer is usually no, because the freeze
-is the guarantee; and **what goes on the wall is Andrei's call**, not yours to
-add unasked. Do not edit anything inside `src/showcase/` — it is owned end to
-end; ask rather than reach. `docs/agents/experiment-writer.md` has the detail.
+is the guarantee; and **what goes on the wall is Andrei's call**. When he asks
+for a piece's pull request and names no scenes, its primary goes on the wall
+in that pull request. When he hands you the choice, pick the scenes whose
+pattern changes most, measured with the drift stopped. The wall is motion
+graphics, and sliding across the screen does not count as change. Entries in `wall.ts` are
+the only edit inside `src/showcase/` that is yours. The rest is owned end to
+end, so ask rather than reach. `docs/agents/experiment-writer.md` has the
+detail.
 
 **Two modes, and the gate differs.** _Starting_: nothing renders, so the gate is
 literal — on screen with a panel, and step 3 below is for this case. _Amending_:
