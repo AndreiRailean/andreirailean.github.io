@@ -75,11 +75,12 @@ export type WallEntry = {
  *
  * **Patterns' `wavy`**, with yo-yo, terraces, rosettes, lattice, polka,
  * gummies and fret woven in. Andrei asked for the scenes whose pattern changes
- * most, with no fabrics among them; sliding across the screen does not count
- * as change. So every preset was measured, over two runs, by the share of the
- * picture that changed in half a second with the drift stopped. These eight
- * averaged 14% or more; every other preset averaged 12.4% or less. Each pins
- * the seed its page rolled when it was measured.
+ * most, leaving out the fabrics that hold still; sliding across the screen does
+ * not count as change, and houndstooth, a fabric, does change. So every preset
+ * was measured, over two runs, by the share of the picture that changed in half
+ * a second with the drift stopped. These eight averaged 14% or more; every
+ * other preset averaged 12.4% or less. Each pins the seed its page rolled in
+ * the first of those runs.
  *
  * **Kaleidoscope's `the dome`**, a scene Andrei saved from his screen, with
  * eleven more woven in. Andrei named twelve of its twenty-four presets. It is
