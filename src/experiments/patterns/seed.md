@@ -35,6 +35,16 @@ direction as it arrives. Verbatim. This file faces inward and records him;
 > is there a configuration that would allow for stepped line patterns or
 > zigzags? or a combination of shapes and matching lines
 
+## 2026-12-13 — the showcase, and what counts as change
+
+> this pattern work is not as dynamic, so it's hard to chose what gets pushed.
+> i'd pick the most moving pieces. burba, plaid and other fabric patterns are
+> static and don't make sense for a motion graphics showcase.
+
+> i'm more interested in the change of pattern, and motion across the screen
+> doesn't count as change. houndstooth is also a fabric pattern, but here it
+> changes
+
 ## Open questions
 
 The session's, not his. What was assumed, and what would settle it.
