@@ -21,12 +21,21 @@ import { wrapHue } from "@/experiments/simulation/colour"
 import { context2d, fitCanvas } from "@/experiments/simulation/canvas"
 import { steadyLoop } from "@/experiments/simulation/loop"
 import { hashSeed, makeRng } from "@/experiments/random"
-import { CLOCK_RATE, LATTICES, MODES, type Harmony, type Settings } from "@/experiments/patterns/settings"
+import {
+  CLOCK_RATE,
+  LATTICES,
+  MODES,
+  type Harmony,
+  type Settings,
+  type SettKind,
+} from "@/experiments/patterns/settings"
 
 export type Rgb = [number, number, number]
 
 /** Inks in a palette. Layer `i` starts at ink `2i`, so three layers reach all five. */
 export const INKS = 5
+/** Where "one hue and an accent" puts its accent among the inks. */
+const ACCENT = 3
 /** The tartan sett's stripe count the shader can hold. */
 const MAX_STRIPES = 12
 /** Harmonics in a shape's outline. */
@@ -126,7 +135,7 @@ export function palette(settings: Settings, turn = 0): Palette {
     // the fourth place, which is where a second line, a weft ribbon or the
     // second layer's shapes reach it — present, never the main ink.
     for (const step of [0, -1, 1, -0.5]) inks.push(ink(light + (spread / 2) * step, chroma, hue))
-    inks.splice(3, 0, ink(light, chroma, hue + 180))
+    inks.splice(ACCENT, 0, ink(light, chroma, hue + 180))
     inks.length = INKS
     return { ground: groundOf(settings, hue), inks }
   }
@@ -153,7 +162,13 @@ function grey(l: number): Rgb {
 }
 
 export const hex = (rgb: Rgb) =>
-  `#${rgb.map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("")}`
+  `#${rgb
+    .map((v) =>
+      Math.round(v * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`
 
 // ---------------------------------------------------------------- seeded structure
 
@@ -163,8 +178,17 @@ export type Stripe = { width: number; ink: number }
 /** Thread counts a sett's stripes are drawn from, as real setts are written. */
 const COUNTS = [2, 4, 4, 6, 8, 8, 12, 16, 24, 32]
 
-/** Half a sett, from the seed: `count` stripes, no two neighbours the same ink. */
-export function sett(seed: number, count: number): Stripe[] {
+/**
+ * Half a sett, from the seed: `count` stripes, no two neighbours the same ink.
+ * Even: `count` equal stripes, the ground alternating with the inks in turn.
+ */
+export function sett(seed: number, count: number, kind: SettKind = "seeded", accent = false): Stripe[] {
+  if (kind === "even") {
+    return Array.from({ length: count }, (_, k) => ({
+      width: 1 / count,
+      ink: k % 2 === 0 ? INKS : Math.floor(k / 2) % INKS,
+    }))
+  }
   const rng = makeRng(hashSeed(seed, 1))
   const stripes: Stripe[] = []
   let previous = -1
@@ -172,7 +196,16 @@ export function sett(seed: number, count: number): Stripe[] {
     let inkIndex = Math.floor(rng() * (INKS + 1))
     if (inkIndex === previous) inkIndex = (inkIndex + 1) % (INKS + 1)
     previous = inkIndex
-    stripes.push({ width: COUNTS[Math.floor(rng() * COUNTS.length)]!, ink: inkIndex })
+    const width = COUNTS[Math.floor(rng() * COUNTS.length)]!
+    // An accent is a stripe here and there, so it always takes the narrowest
+    // count; the width is still drawn, so the other stripes keep theirs.
+    stripes.push({ width: accent && inkIndex === ACCENT ? COUNTS[0]! : width, ink: inkIndex })
+  }
+  // And present: half of all seeds drew no accent stripe at all. Then the
+  // narrowest stripe takes it, which no neighbour can share, since none has it.
+  if (accent && !stripes.some((s) => s.ink === ACCENT)) {
+    const narrowest = stripes.reduce((best, s, k) => (s.width < stripes[best]!.width ? k : best), 0)
+    stripes[narrowest] = { width: COUNTS[0]!, ink: ACCENT }
   }
   const total = stripes.reduce((sum, s) => sum + s.width, 0)
   return stripes.map((s) => ({ width: s.width / total, ink: s.ink }))
@@ -243,6 +276,9 @@ uniform vec2 uSett[${MAX_STRIPES}];
 uniform vec2 uShape[${HARMONICS}];
 uniform int uLattice;
 uniform float uVary;
+uniform int uUpper;
+uniform int uZigzag;
+uniform int uMirror;
 
 out vec4 outColor;
 
@@ -261,6 +297,11 @@ vec2 rot(vec2 p, float a) {
 
 // Each mode returns premultiplied colour and coverage.
 
+// A sine, or a triangle wave through the same peaks.
+float wave(float phase) {
+  return uZigzag == 1 ? asin(sin(phase)) * 2.0 / PI : sin(phase);
+}
+
 vec4 lines(vec2 q, int base, float t) {
   vec4 o = vec4(0.0);
   for (int k = 0; k < 3; k++) {
@@ -269,7 +310,7 @@ vec4 lines(vec2 q, int base, float t) {
     vec2 n = vec2(cos(a), sin(a));
     vec2 tg = vec2(-n.y, n.x);
     float along = dot(q, tg);
-    float s = dot(q, n) + uWobble * 0.35 * sin(along * PI + float(k) * 1.7 + uMorph * t * TAU * 0.25);
+    float s = dot(q, n) + uWobble * 0.35 * wave(along * PI + float(k) * 1.7 + uMorph * t * TAU * 0.25);
     float idx = floor(s);
     float w = clamp(uWeight * (1.0 + uMorph * 0.9 * sin(t * TAU * 0.2 + idx * STEP + float(k) * 2.1)), 0.0, 0.98);
     float d = abs(fract(s) - 0.5);
@@ -309,9 +350,10 @@ vec4 weave(vec2 q, int base, float t) {
 
 // The widths arrive already breathing and summing to 1, from settAt.
 vec3 stripe(float x, int base) {
-  // Half a sett is one repeat; the other half is its mirror.
+  // Half a sett is one repeat; the other half is its mirror. Even stripes do not mirror.
   float pos = mod(x, 2.0);
-  if (pos > 1.0) pos = 2.0 - pos;
+  if (uMirror == 0) pos = fract(x);
+  else if (pos > 1.0) pos = 2.0 - pos;
   float acc = 0.0;
   int c = 0;
   for (int k = 0; k < ${MAX_STRIPES}; k++) {
@@ -392,10 +434,11 @@ void main() {
     float s = uScale * pow(uRatio, fi);
     vec2 q = rot(p, -radians(uAngle + uTurn * fi)) / s + uDrift[i] + vec2(uShift * fi);
     int base = 2 * i;
+    int mode = i == 0 || uUpper < 0 ? uMode : uUpper;
     vec4 o;
-    if (uMode == 0) o = lines(q, base, uTime);
-    else if (uMode == 1) o = weave(q, base, uTime);
-    else if (uMode == 2) o = tartan(q, s, base);
+    if (mode == 0) o = lines(q, base, uTime);
+    else if (mode == 1) o = weave(q, base, uTime);
+    else if (mode == 2) o = tartan(q, s, base);
     else o = blobs(q, base);
     float v = i == 0 ? 1.0 : uVeil;
     colour = colour * (1.0 - o.a * v) + o.rgb * v;
@@ -458,6 +501,9 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     "uShape",
     "uLattice",
     "uVary",
+    "uUpper",
+    "uZigzag",
+    "uMirror",
   ] as const
   const at = Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)])) as Record<
     (typeof names)[number],
@@ -478,7 +524,8 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     [0, 0],
     [0, 0],
   ]
-  let stripes = sett(settings.seed, settings.stripes)
+  const settOf = (s: Settings) => sett(s.seed, s.stripes, s.sett, s.harmony === "accent")
+  let stripes = settOf(settings)
   let harmonics = shape(settings.seed)
   let current = palette(settings, turn)
 
@@ -539,6 +586,9 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     )
     gl.uniform1i(at.uLattice, LATTICES.indexOf(settings.lattice))
     gl.uniform1f(at.uVary, settings.vary)
+    gl.uniform1i(at.uUpper, settings.upper === "same" ? -1 : MODES.indexOf(settings.upper))
+    gl.uniform1i(at.uZigzag, settings.wave === "zigzag" ? 1 : 0)
+    gl.uniform1i(at.uMirror, settings.sett === "even" ? 0 : 1)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
     ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -577,7 +627,9 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
    * and antialiasing move a pixel off its ink, so this is nearest, not exact.
    */
   function measure() {
-    const W = 96
+    // Fine enough to catch a 4 css px stripe on a 1280 px frame: at 96 an accent
+    // stripe that was plainly there measured as absent.
+    const W = 320
     const H = Math.max(1, Math.round((W * canvas.height) / Math.max(1, canvas.width)))
     const probe = document.createElement("canvas")
     probe.width = W
@@ -617,10 +669,10 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     },
     setPaused: (held: boolean) => loop.setHeld(held),
     setSettings(next: Settings) {
-      if (next.seed !== settings.seed || next.stripes !== settings.stripes) {
-        stripes = sett(next.seed, next.stripes)
-        harmonics = shape(next.seed)
-      }
+      // Both are cheap and pure in their settings; rebuilt every time rather
+      // than guarded by a list of keys that would go stale.
+      stripes = settOf(next)
+      harmonics = shape(next.seed)
       settings = next
       loop.repaint()
     },

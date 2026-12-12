@@ -24,6 +24,9 @@ export type Mode = "lines" | "weave" | "tartan" | "blobs"
 export type Harmony = "mono" | "accent" | "analogous" | "complementary" | "split" | "triad" | "square" | "bw"
 export type Ground = "dark" | "light" | "tint"
 export type Lattice = "square" | "brick" | "hex"
+export type Upper = "same" | Mode
+export type Wave = "sine" | "zigzag"
+export type SettKind = "seeded" | "even"
 
 export type Settings = {
   /** Which pattern: lines, woven ribbons, a tartan sett, or repeated amorphous shapes. */
@@ -42,12 +45,18 @@ export type Settings = {
   thread: number
   /** Lines: how far they wave. Shapes: how far from a circle. */
   wobble: number
+  /** Lines: whether they wave smoothly or zigzag. */
+  wave: Wave
+  /** Tartan: stripes of the seed's widths and inks, mirrored as a sett is, or even stripes alternating with the ground. */
+  sett: SettKind
   /** Shapes: how the cells are laid — in squares, in rows offset by half, or in a hexagonal lattice. */
   lattice: Lattice
   /** Shapes: how far each cell's shape is turned and sized from its neighbours'. */
   vary: number
   /** Copies of the pattern laid over each other. */
   layers: number
+  /** The pattern the layers above the first draw: the same one, or another. */
+  upper: Upper
   /** Each layer's repeat against the one below it. */
   ratio: number
   /** Each layer's offset from the one below it, in repeats. */
@@ -83,7 +92,10 @@ export type Settings = {
   timescale: number
 }
 
-export type NumericKey = Exclude<keyof Settings, "mode" | "harmony" | "ground" | "lattice" | "swatches">
+export type NumericKey = Exclude<
+  keyof Settings,
+  "mode" | "harmony" | "ground" | "lattice" | "swatches" | "upper" | "wave" | "sett"
+>
 
 export type Control = KitControl<string & keyof Settings>
 
@@ -91,12 +103,20 @@ export const MODES: Mode[] = ["lines", "weave", "tartan", "blobs"]
 export const HARMONIES: Harmony[] = ["mono", "accent", "analogous", "complementary", "split", "triad", "square", "bw"]
 export const GROUNDS: Ground[] = ["dark", "light", "tint"]
 export const LATTICES: Lattice[] = ["square", "brick", "hex"]
+export const UPPERS: Upper[] = ["same", "lines", "weave", "tartan", "blobs"]
+export const WAVES: Wave[] = ["sine", "zigzag"]
+export const SETTS: SettKind[] = ["seeded", "even"]
 
 const SEED_BOUNDS = { min: 0, max: 999_999 }
 
 export const GROUP_ORDER = ["pattern", "layers", "colour", "motion"] as const
 
 const unit = (v: number) => v.toFixed(2)
+
+/** Whether a pattern is drawn anywhere in the scene: as the first layer, or as the layers above it. */
+export function uses(settings: Settings, mode: Mode): boolean {
+  return settings.mode === mode || (settings.layers > 1 && settings.upper === mode)
+}
 const degrees = (v: number) => `${Math.round(v)}°`
 const px = (v: number) => `${Math.round(v)}px`
 
@@ -146,7 +166,7 @@ export const CONTROLS: Control[] = [
     step: 0.01,
     format: unit,
     hint: "How much of each repeat is ink: a line's width, a ribbon's, a shape's size. Large shapes run into their neighbours.",
-    inert: (settings: Settings) => settings.mode === "tartan",
+    inert: (settings: Settings) => !["lines", "weave", "blobs"].some((m) => uses(settings, m as Mode)),
   },
   {
     kind: "slider",
@@ -158,7 +178,7 @@ export const CONTROLS: Control[] = [
     step: 1,
     format: (v) => String(Math.round(v)),
     hint: "Lines: how many directions cross — 1 is stripes, 2 a grid, 3 a triangular mesh. Weave: how many threads each ribbon passes over before it dives — 1 is plain weave, 2 and 3 a twill that runs diagonally.",
-    inert: (settings: Settings) => settings.mode !== "lines" && settings.mode !== "weave",
+    inert: (settings: Settings) => !uses(settings, "lines") && !uses(settings, "weave"),
   },
   {
     kind: "slider",
@@ -169,8 +189,20 @@ export const CONTROLS: Control[] = [
     max: 12,
     step: 1,
     format: (v) => String(Math.round(v)),
-    hint: "Tartan: how many stripes make half a sett, before it mirrors. Their widths and inks come from the seed.",
-    inert: (settings: Settings) => settings.mode !== "tartan",
+    hint: "Tartan: how many stripes make half a sett, before it mirrors. Their widths and inks come from the seed. With even stripes, how many make one repeat.",
+    inert: (settings: Settings) => settings.mode !== "tartan" && settings.upper !== "tartan",
+  },
+  {
+    kind: "choice",
+    key: "sett",
+    label: "sett",
+    group: "pattern",
+    options: [
+      { value: "seeded", label: "seeded" },
+      { value: "even", label: "even" },
+    ],
+    hint: "Tartan: seeded draws each stripe's width and ink from the seed and mirrors them, as a tartan's sett is. Even makes every stripe the same width, alternating the ground with the inks, and does not mirror: two even stripes in black and white, at four threads a stripe, is houndstooth.",
+    inert: (settings: Settings) => settings.mode !== "tartan" && settings.upper !== "tartan",
   },
   {
     kind: "slider",
@@ -182,7 +214,7 @@ export const CONTROLS: Control[] = [
     step: 0.5,
     format: (v) => `${v.toFixed(1)}px`,
     hint: "Tartan: the width of one thread. Small reads as cloth, where crossing stripes mix; large shows the twill's diagonal steps.",
-    inert: (settings: Settings) => settings.mode !== "tartan",
+    inert: (settings: Settings) => settings.mode !== "tartan" && settings.upper !== "tartan",
   },
   {
     kind: "slider",
@@ -194,7 +226,19 @@ export const CONTROLS: Control[] = [
     step: 0.01,
     format: unit,
     hint: "Lines: how far each one waves. Shapes: how far from a circle — 0 is round, 1 is a blot.",
-    inert: (settings: Settings) => settings.mode !== "lines" && settings.mode !== "blobs",
+    inert: (settings: Settings) => !uses(settings, "lines") && !uses(settings, "blobs"),
+  },
+  {
+    kind: "choice",
+    key: "wave",
+    label: "wave",
+    group: "pattern",
+    options: [
+      { value: "sine", label: "smooth" },
+      { value: "zigzag", label: "zigzag" },
+    ],
+    hint: "Lines: whether a wobbling line waves smoothly or zigzags, which at full wobble is a chevron.",
+    inert: (settings: Settings) => !uses(settings, "lines") || settings.wobble === 0,
   },
   {
     kind: "choice",
@@ -207,7 +251,7 @@ export const CONTROLS: Control[] = [
       { value: "hex", label: "hex" },
     ],
     hint: "Shapes: how the cells are laid. Square puts them in rows and columns, two inks in a checker. Brick offsets every other row by half a cell, as a half-drop repeat does. Hex closes the rows up so every shape has six neighbours at the same distance, in three inks.",
-    inert: (settings: Settings) => settings.mode !== "blobs",
+    inert: (settings: Settings) => !uses(settings, "blobs"),
   },
   {
     kind: "slider",
@@ -219,7 +263,7 @@ export const CONTROLS: Control[] = [
     step: 0.01,
     format: unit,
     hint: "Shapes: how far each cell's shape is turned and sized away from its neighbours'. 0 repeats one shape exactly; 1 turns each at random, so the repeat is in the shape rather than its placing.",
-    inert: (settings: Settings) => settings.mode !== "blobs",
+    inert: (settings: Settings) => !uses(settings, "blobs"),
   },
   {
     kind: "slider",
@@ -231,6 +275,22 @@ export const CONTROLS: Control[] = [
     step: 1,
     format: (v) => String(Math.round(v)),
     hint: "Copies of the pattern laid over each other, each at its own grid, turn and offset, in its own inks.",
+  },
+  {
+    kind: "choice",
+    key: "upper",
+    label: "upper layers",
+    group: "layers",
+    stacked: true,
+    options: [
+      { value: "same", label: "the same pattern" },
+      { value: "lines", label: "lines" },
+      { value: "weave", label: "weave" },
+      { value: "tartan", label: "tartan" },
+      { value: "blobs", label: "shapes" },
+    ],
+    hint: "What the layers above the first draw. The same pattern repeats itself out of step; another lays, say, a windowpane of lines over a plaid, or shapes over stripes. Each pattern's own settings apply wherever it is drawn.",
+    inert: (settings: Settings) => settings.layers === 1,
   },
   {
     kind: "slider",
@@ -423,7 +483,10 @@ export const DEFAULT_SETTINGS: Settings = {
   wobble: 0.4,
   lattice: "square",
   vary: 0,
+  wave: "sine",
+  sett: "seeded",
   layers: 1,
+  upper: "same",
   ratio: 1.62,
   shift: 0.5,
   turn: 0,
@@ -490,6 +553,9 @@ export function normalizeSettings(patch: Partial<Settings>, base: Settings = DEF
     ground: oneOf(GROUNDS, merged.ground, base.ground),
     lattice: oneOf(LATTICES, merged.lattice, base.lattice),
     swatches: typeof merged.swatches === "boolean" ? merged.swatches : base.swatches,
+    upper: oneOf(UPPERS, merged.upper, base.upper),
+    wave: oneOf(WAVES, merged.wave, base.wave),
+    sett: oneOf(SETTS, merged.sett, base.sett),
   }
 
   for (const [key, bound] of Object.entries(BOUNDS) as [NumericKey, { min: number; max: number }][]) {
@@ -535,10 +601,17 @@ export const REGISTRY: readonly Slot[] = [
   { key: "seed", kind: "num", grid: 1, origin: 0, bits: 20 },
   // The kit's speed control — `kit/speed.ts`.
   TIMESCALE_SLOT,
-  { key: "harmony", kind: "enum", options: ["mono", "accent", "analogous", "complementary", "split", "triad", "square", "bw"] },
+  {
+    key: "harmony",
+    kind: "enum",
+    options: ["mono", "accent", "analogous", "complementary", "split", "triad", "square", "bw"],
+  },
   { key: "lattice", kind: "enum", options: ["square", "brick", "hex"] },
   { key: "vary", kind: "num", grid: 0.01, origin: 0, bits: 7 },
   { key: "swatches", kind: "bool" },
+  { key: "upper", kind: "enum", options: ["same", "lines", "weave", "tartan", "blobs"] },
+  { key: "wave", kind: "enum", options: ["sine", "zigzag"] },
+  { key: "sett", kind: "enum", options: ["seeded", "even"] },
 ]
 
 export const { settingsToQuery, urlForSettings, settingsFromQuery, namesASetting } = packedAddress<Settings>({
