@@ -42,7 +42,9 @@ export type Ground = "dark" | "light" | "tint"
 export type Lattice = "square" | "brick" | "hex"
 export type Upper = "same" | Mode
 export type Wave = "sine" | "zigzag" | "steps"
-export type SettKind = "seeded" | "even"
+export type SettKind = "seeded" | "even" | "camel" | "stewart"
+/** Whose colours a named sett is woven in: the harmony's, or its own. */
+export type Dyes = "harmony" | "sett"
 /** A shape's outline: the seeded amorphous one, or a geometric one. */
 export type Form = "blob" | "circle" | "polygon" | "star" | "flower" | "motif"
 /** What a control follows: its slider, or one of the oscillators. */
@@ -75,6 +77,8 @@ export type Settings = {
   wave: Wave
   /** Tartan: stripes of the seed's widths and inks, mirrored as a sett is, or even stripes alternating with the ground. */
   sett: SettKind
+  /** Tartan, with a named sett: whether it takes the harmony's inks or its own dyes. */
+  dyes: Dyes
   /** Shapes: how the cells are laid — in squares, in rows offset by half, or in a hexagonal lattice. */
   lattice: Lattice
   /** Shapes: how far each cell's shape is turned and sized from its neighbours'. */
@@ -174,6 +178,7 @@ export type NumericKey = Exclude<
   | "upper"
   | "wave"
   | "sett"
+  | "dyes"
   | "form"
   | "osc1Shape"
   | "osc2Shape"
@@ -191,7 +196,12 @@ export const GROUNDS: Ground[] = ["dark", "light", "tint"]
 export const LATTICES: Lattice[] = ["square", "brick", "hex"]
 export const UPPERS: Upper[] = ["same", "lines", "weave", "tartan", "blobs"]
 export const WAVES: Wave[] = ["sine", "zigzag", "steps"]
-export const SETTS: SettKind[] = ["seeded", "even"]
+export const SETTS: SettKind[] = ["seeded", "even", "camel", "stewart"]
+export const DYES: Dyes[] = ["harmony", "sett"]
+/** The setts written out thread by thread rather than drawn: they carry dyes of their own. */
+export const NAMED_SETTS: SettKind[] = ["camel", "stewart"]
+/** Whether the palette is a named sett's own dyes rather than the harmony's inks. */
+export const ownDyes = (settings: Settings) => settings.dyes === "sett" && NAMED_SETTS.includes(settings.sett)
 export const FORMS: Form[] = ["blob", "circle", "polygon", "star", "flower", "motif"]
 export const VOICES: Voice[] = ["scene", "ink", "each"]
 /** How many oscillators the bank holds. */
@@ -366,20 +376,37 @@ export const CONTROLS: Control[] = [
     max: 12,
     step: 1,
     format: (v) => String(Math.round(v)),
-    hint: "Tartan: how many stripes make half a sett, before it mirrors. Their widths and inks come from the seed. With even stripes, how many make one repeat.",
-    inert: (settings: Settings) => settings.mode !== "tartan" && settings.upper !== "tartan",
+    hint: "Tartan: how many stripes make half a sett, before it mirrors. Their widths and inks come from the seed. With even stripes, how many make one repeat. A named sett has its own.",
+    inert: (settings: Settings) =>
+      (settings.mode !== "tartan" && settings.upper !== "tartan") || NAMED_SETTS.includes(settings.sett),
   },
   {
     kind: "choice",
     key: "sett",
     label: "sett",
     group: "pattern",
+    select: true,
     options: [
       { value: "seeded", label: "seeded" },
       { value: "even", label: "even" },
+      { value: "camel", label: "camel check" },
+      { value: "stewart", label: "red plaid" },
     ],
-    hint: "Tartan: seeded draws each stripe's width and ink from the seed and mirrors them, as a tartan's sett is. Even makes every stripe the same width, alternating the ground with the inks, and does not mirror: two even stripes in black and white, at four threads a stripe, is houndstooth.",
+    hint: "Tartan: seeded draws each stripe's width and ink from the seed and mirrors them, as a tartan's sett is. Even makes every stripe the same width, alternating the ground with the inks, and does not mirror: two even stripes in black and white, at four threads a stripe, is houndstooth. Camel check and red plaid are written out thread by thread: a camel ground crossed by triple black bars with a white and a red line, and a red plaid with navy, black and green bars and yellow and white lines, in the manner of the Burberry check and a royal Stewart.",
     inert: (settings: Settings) => settings.mode !== "tartan" && settings.upper !== "tartan",
+  },
+  {
+    kind: "choice",
+    key: "dyes",
+    label: "colours",
+    group: "pattern",
+    options: [
+      { value: "sett", label: "the sett's own" },
+      { value: "harmony", label: "harmony" },
+    ],
+    hint: "Tartan, with a named sett: woven in its own dyes, or in the harmony's inks, so the camel check can be recoloured as a triad or in black and white. With its own dyes the colour controls do nothing.",
+    inert: (settings: Settings) =>
+      (settings.mode !== "tartan" && settings.upper !== "tartan") || !NAMED_SETTS.includes(settings.sett),
   },
   {
     kind: "slider",
@@ -659,6 +686,7 @@ export const CONTROLS: Control[] = [
       { value: "bw", label: "black and white" },
     ],
     hint: "How the inks are chosen round the wheel from the hue. One hue: gradations of it, in lightness. One hue and an accent: four gradations and its opposite, for a stripe or a ribbon here and there. Analogous: it and its neighbours 30° either side. Complementary: it and its opposite. Split: it and the two either side of its opposite. Triad: three, 120° apart. Square: four, 90° apart. Black and white: no hue at all.",
+    inert: ownDyes,
   },
   {
     kind: "slider",
@@ -678,7 +706,7 @@ export const CONTROLS: Control[] = [
     own: "slider",
     count: OSC_COUNT,
     hint: "Whether the hue is the slider's, or rocks with an oscillator between the slider and hue to. The inks keep their relationship as the harmony swings.",
-    inert: (settings: Settings) => settings.harmony === "bw",
+    inert: (settings: Settings) => settings.harmony === "bw" || ownDyes(settings),
   }),
   {
     kind: "slider",
@@ -690,7 +718,7 @@ export const CONTROLS: Control[] = [
     step: 1,
     format: degrees,
     hint: "The other end of the hue's swing.",
-    inert: (settings: Settings) => settings.harmony === "bw" || settings.hueBy === "slider",
+    inert: (settings: Settings) => settings.harmony === "bw" || settings.hueBy === "slider" || ownDyes(settings),
   },
   {
     kind: "slider",
@@ -702,7 +730,7 @@ export const CONTROLS: Control[] = [
     step: 0.005,
     format: (v) => v.toFixed(3),
     hint: "How saturated the inks are, in OKLCH. A hue the screen cannot show that saturated is pulled in until it can, keeping its lightness.",
-    inert: (settings: Settings) => settings.harmony === "bw",
+    inert: (settings: Settings) => settings.harmony === "bw" || ownDyes(settings),
   },
   {
     kind: "slider",
@@ -714,7 +742,7 @@ export const CONTROLS: Control[] = [
     step: 0.01,
     format: unit,
     hint: "The inks' lightness in OKLCH, at the middle of their spread.",
-    inert: (settings: Settings) => settings.harmony === "bw",
+    inert: (settings: Settings) => settings.harmony === "bw" || ownDyes(settings),
   },
   {
     kind: "slider",
@@ -726,6 +754,7 @@ export const CONTROLS: Control[] = [
     step: 0.01,
     format: unit,
     hint: "How far apart in lightness the inks are. 0 gives every ink one lightness, so only hue tells them apart; one hue at 0 is a single ink. Black and white: how far the inks step into grey.",
+    inert: ownDyes,
   },
   {
     kind: "choice",
@@ -738,6 +767,7 @@ export const CONTROLS: Control[] = [
       { value: "tint", label: "deep hue" },
     ],
     hint: "What shows between the inks: near-black, near-white, or a deep shade of the hue.",
+    inert: ownDyes,
   },
   {
     kind: "slider",
@@ -782,7 +812,7 @@ export const CONTROLS: Control[] = [
     step: 0.5,
     format: (v) => `${v.toFixed(1)}°/s`,
     hint: "How fast the whole harmony turns round the wheel. The inks keep their relationship to each other while every one of them moves.",
-    inert: (settings: Settings) => settings.harmony === "bw",
+    inert: (settings: Settings) => settings.harmony === "bw" || ownDyes(settings),
   },
   {
     kind: "toggle",
@@ -826,6 +856,7 @@ export const DEFAULT_SETTINGS: Settings = {
   vary: 0,
   wave: "sine",
   sett: "seeded",
+  dyes: "harmony",
   layers: 1,
   upper: "same",
   ratio: 1.62,
@@ -938,6 +969,7 @@ export function normalizeSettings(patch: Partial<Settings>, base: Settings = DEF
     upper: oneOf(UPPERS, merged.upper, base.upper),
     wave: oneOf(WAVES, merged.wave, base.wave),
     sett: oneOf(SETTS, merged.sett, base.sett),
+    dyes: oneOf(DYES, merged.dyes, base.dyes),
     form: oneOf(FORMS, merged.form, base.form),
     osc1Shape: oneOf(OSC_SHAPES, merged.osc1Shape, base.osc1Shape),
     osc2Shape: oneOf(OSC_SHAPES, merged.osc2Shape, base.osc2Shape),
@@ -1005,7 +1037,8 @@ export const REGISTRY: readonly Slot[] = [
   { key: "upper", kind: "enum", options: ["same", "lines", "weave", "tartan", "blobs"] },
   // Retired 2026-12-12: wave gained steps. Appended below.
   { key: "wave", kind: "enum", options: ["sine", "zigzag"], retired: true },
-  { key: "sett", kind: "enum", options: ["seeded", "even"] },
+  // Retired 2026-12-12: sett gained the named setts. Appended below.
+  { key: "sett", kind: "enum", options: ["seeded", "even"], retired: true },
   { key: "form", kind: "enum", options: ["blob", "circle", "polygon", "star", "flower", "motif"] },
   { key: "sides", kind: "num", grid: 1, origin: 3, bits: 4 },
   { key: "presence", kind: "num", grid: 0.01, origin: 0, bits: 7 },
@@ -1029,6 +1062,8 @@ export const REGISTRY: readonly Slot[] = [
   { key: "hold", kind: "num", grid: 0.01, origin: 0, bits: 7 },
   { key: "wave", kind: "enum", options: ["sine", "zigzag", "steps"] },
   { key: "links", kind: "num", grid: 0.01, origin: 0, bits: 7 },
+  { key: "sett", kind: "enum", options: ["seeded", "even", "camel", "stewart"] },
+  { key: "dyes", kind: "enum", options: ["harmony", "sett"] },
 ]
 
 export const { settingsToQuery, urlForSettings, settingsFromQuery, namesASetting } = packedAddress<Settings>({

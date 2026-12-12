@@ -663,6 +663,8 @@ exports[`patterns > has not edited a slot in place 1`] = `
   "hold num grid=0.01 origin=0 bits=7",
   "wave enum sine|zigzag|steps",
   "links num grid=0.01 origin=0 bits=7",
+  "sett enum seeded|even|camel|stewart",
+  "dyes enum harmony|sett",
 ]
 `;
 
@@ -670,6 +672,7 @@ exports[`patterns > retires a slot by appending to the retired list, never by ed
 [
   "13 harmony",
   "30 wave",
+  "31 sett",
   "49 weightTo",
 ]
 `;

@@ -38,6 +38,7 @@ import {
   type Mode,
   type Settings,
   type SettKind,
+  ownDyes,
   type Source,
   type Voice,
   WAVES,
@@ -115,10 +116,80 @@ const STEPS = [0, -1, 1, -0.5, 0.5]
 
 export type Palette = { ground: Rgb; inks: Rgb[] }
 
+/** A dye: OKLCH lightness, chroma and hue. */
+type Dye = readonly [number, number, number]
+
+/**
+ * The setts written out thread by thread: half a sett from one pivot to the
+ * other, as [dye, threads], and the dyes, the first of them the ground. Each
+ * is in the manner of a well-known cloth, not a copy of a registered count.
+ */
+export const NAMED: Record<
+  "camel" | "stewart",
+  { half: readonly (readonly [number, number])[]; dyes: readonly Dye[] }
+> = {
+  // A camel ground crossed by bars of three black stripes, with a white line
+  // and a red one between them: the Burberry check's arrangement.
+  camel: {
+    dyes: [
+      [0.74, 0.07, 75],
+      [0.2, 0.005, 75],
+      [0.96, 0.01, 90],
+      [0.5, 0.17, 27],
+    ],
+    half: [
+      [0, 24],
+      [1, 6],
+      [0, 4],
+      [1, 6],
+      [0, 4],
+      [1, 6],
+      [0, 24],
+      [2, 3],
+      [0, 12],
+      [3, 3],
+    ],
+  },
+  // A red ground with navy, black and green bars and fine yellow and white
+  // lines between the blacks: a royal Stewart's arrangement.
+  stewart: {
+    dyes: [
+      [0.5, 0.19, 27],
+      [0.3, 0.09, 262],
+      [0.18, 0.005, 262],
+      [0.86, 0.15, 95],
+      [0.96, 0.01, 90],
+      [0.42, 0.09, 155],
+    ],
+    half: [
+      [0, 56],
+      [1, 8],
+      [2, 10],
+      [3, 2],
+      [2, 10],
+      [4, 2],
+      [2, 10],
+      [5, 14],
+      [0, 8],
+      [4, 2],
+      [0, 8],
+    ],
+  },
+}
+
+const isNamed = (kind: SettKind): kind is keyof typeof NAMED => kind in NAMED
+
 /** The ground and the five inks, with the whole harmony turned `turn` degrees on. */
 export function palette(settings: Settings, turn = 0): Palette {
   const { chroma, light, spread, ground } = settings
   const hue = wrapHue(settings.hue + turn)
+
+  if (ownDyes(settings) && isNamed(settings.sett)) {
+    // A sett's own dyes: the ground, then its inks, round again to fill five.
+    const [first, ...rest] = NAMED[settings.sett].dyes
+    const dye = ([l, c, h]: Dye) => ink(l, c, h)
+    return { ground: dye(first!), inks: Array.from({ length: INKS }, (_, k) => dye(rest[k % rest.length]!)) }
+  }
 
   if (settings.harmony === "bw") {
     // Pure black and white at spread 0; spread steps the inks into grey.
@@ -185,8 +256,15 @@ const COUNTS = [2, 4, 4, 6, 8, 8, 12, 16, 24, 32]
 /**
  * Half a sett, from the seed: `count` stripes, no two neighbours the same ink.
  * Even: `count` equal stripes, the ground alternating with the inks in turn.
+ * Named: written out thread by thread in `NAMED`, whatever `count` says.
  */
 export function sett(seed: number, count: number, kind: SettKind = "seeded", accent = false): Stripe[] {
+  if (isNamed(kind)) {
+    // Dye 0 is the ground, ink index INKS; dye k is ink k - 1.
+    const { half } = NAMED[kind]
+    const total = half.reduce((sum, [, n]) => sum + n, 0)
+    return half.map(([dye, n]) => ({ width: n / total, ink: dye === 0 ? INKS : dye - 1 }))
+  }
   if (kind === "even") {
     return Array.from({ length: count }, (_, k) => ({
       width: 1 / count,
