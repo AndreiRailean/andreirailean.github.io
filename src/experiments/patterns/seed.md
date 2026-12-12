@@ -23,4 +23,22 @@ direction as it arrives. Verbatim. This file faces inward and records him;
 
 The session's, not his. What was assumed, and what would settle it.
 
-- _(none yet)_
+- **Which patterns, in what order.** Built: lines (stripes, grids, triangular
+  meshes, zigzags), woven ribbons, tartan (seeded setts, and even ones that
+  give houndstooth), and one amorphous shape repeated on a square, brick or hex
+  lattice. Not built: paisley-like motifs, half-drop repeats of a drawn motif,
+  scales, interlocking tiles. Which of these he reaches for would settle what
+  comes next.
+- **"Evolving" was read as shape change plus drift.** Lines and ribbons swell
+  and thin in waves; sett stripes widen and narrow; shapes change outline;
+  layers slide across each other; the whole harmony can turn round the wheel.
+  Not built: a pattern turning into a different pattern, or inks trading places
+  over time. Either is a next step if the current motion reads as too little.
+- **Colour harmonies are fixed angles.** Analogous at ±30°, split at ±150°.
+  Whether those should be settings rather than constants is open.
+- **Frame rate on his screen is unmeasured.** The headless browser here draws
+  12–24 fps at 1280x800 in software; shapes with three layers is the heaviest
+  case at his 3360x1739 @2x.
+- **The index, poster and registration are not done** — `SLUGS`, `EXPECTED`
+  and the poster wait until the primary is one he has chosen. Kilt is primary
+  for now, as a guess.
