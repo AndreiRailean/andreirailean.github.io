@@ -889,10 +889,11 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
   /** The pattern programs, compiled as a layer first asks for one. */
   const patterns = new Map<string, Pattern>()
   function patternFor(mode: Mode, stepped: boolean): Pattern {
-    const key = `${mode} ${stepped}`
+    const steps = mode === "lines" && stepped
+    const key = `${mode} ${steps}`
     let found = patterns.get(key)
     if (!found) {
-      found = build(VERTEX, fragment(MODES.indexOf(mode), mode === "lines" && stepped), PATTERN)
+      found = build(VERTEX, fragment(MODES.indexOf(mode), steps), PATTERN)
       patterns.set(key, found)
     }
     return found
@@ -994,8 +995,9 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
   /**
    * Each layer's drift, in its own repeats. Not wrapped: no one wrap suits
    * every pattern — a hex lattice repeats every √3 rows, a triangular mesh's
-   * lines every √3/2 — and the shader keys and phases everything it hashes or
-   * takes the sine of mod a small count, so only the position itself grows.
+   * lines every √3/2 — and every per-repeat phase is taken mod a small count
+   * before its sine, and cells and strands are hashed as integers, so only
+   * the position itself grows.
    * Float32 holds it to a hundredth of a repeat past an hour at full drift.
    */
   const drift: [number, number][] = [

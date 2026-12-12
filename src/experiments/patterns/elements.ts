@@ -162,7 +162,11 @@ export function shown(look: Look, cls: number, classes: number, cx: number, cy: 
 // stepped line, drew wavy at 1.7 fps in a software renderer at 1280x900. The
 // answers are worked out here once a frame, and the shader looks them up.
 
-/** Lines or ribbons one family's table holds. Past this, at under two css px a line, the last one's values repeat. */
+/**
+ * Lines or ribbons one family's table holds. The finest a layer gets is a
+ * 2 css px repeat (scale 8, ratio 0.5, third layer), so this covers a window
+ * 4096 css px across; past that, strands beyond the last take its values.
+ */
 export const MOST_STRANDS = 2048
 
 /** How a family's strands swell as the pattern evolves: depth and rate of the swell, its phase, and the widths it stays between. */

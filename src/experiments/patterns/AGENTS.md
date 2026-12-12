@@ -131,9 +131,11 @@ mod 3`, the axial form of the triangular lattice's three-colouring; square
   jumped when it did: 33% of pixels changed across the wrap against 7% for the
   same step elsewhere; square jumped 19% because `vary` hashed the cell number.
   No one wrap suits every pattern (a triangular mesh repeats every √3/2 too),
-  so the position grows and the shader takes everything it hashes or feeds to
-  `sin` mod a small count first: cell keys mod `KEY` (48), line and ribbon
-  phases mod 12, a wave's along-line position mod 2. A new per-repeat term must
+  so the position grows, and every per-repeat term fed to `sin` is taken mod a
+  small count first: a strand's swell phase mod 12 (`strands()`, on the CPU),
+  a wave's along-line position mod 2 (in the shader). Cells and strands are
+  hashed on the CPU as integers, which lose nothing; the shader gets strand
+  indices unreduced, exact in float32 below 2^24. A new per-repeat term must
   do the same, or it loses precision as the drift grows.
 
 ## Traps
@@ -169,6 +171,7 @@ mod 3`, the axial form of the triangular lattice's three-colouring; square
   once reported the previous preset's palette; why is unchecked. Wait before
   reading, and read `stats().palette` to see which scene you measured.
 - **Swiftshader frame rates are not the piece's.** The headless browser here
-  draws 12–24 fps at 1280x800; that says nothing about Andrei's GPU at
-  3360x1739 @2x, about 23M pixels a frame. The shapes mode is the heaviest:
-  three layers × nine neighbours × five harmonics.
+  draws wavy at 13 fps and the other line, ribbon and tartan presets at 21–32
+  at 1280x900, shapes faster; that says nothing about Andrei's GPU at
+  3304x1813 @2x, about 24M pixels a frame, where lattice holds 60. Lines are
+  now the heaviest mode there: a full-screen pass per layer.

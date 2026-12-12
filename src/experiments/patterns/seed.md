@@ -52,9 +52,8 @@ The session's, not his. What was assumed, and what would settle it.
   over time. Either is a next step if the current motion reads as too little.
 - **Colour harmonies are fixed angles.** Analogous at ±30°, split at ±150°.
   Whether those should be settings rather than constants is open.
-- **Frame rate on his screen is unmeasured.** The headless browser here draws
-  12–24 fps at 1280x800 in software; shapes with three layers is the heaviest
-  case at his 3360x1739 @2x.
-- **The index, poster and registration are not done** — `SLUGS`, `EXPECTED`
-  and the poster wait until the primary is one he has chosen. Kilt is primary
-  for now, as a guess.
+- **Frame rate on his screen was measured on 2026-12-12**, from his trace at
+  3304x1813 @2x: lattice, molecules and beads hold 60 fps (16.7 ms a frame)
+  once shapes were drawn from a list. The line presets were not traced there.
+- **Wavy is primary**, his choice on 2026-12-12; the piece is registered and
+  its poster captured from it.
