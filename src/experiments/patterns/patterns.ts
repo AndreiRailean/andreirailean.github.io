@@ -684,6 +684,11 @@ vec4 blobs(vec2 q, int base) {
   vec2 at[9];
   vec3 info[9];
   float x0[3];
+  // The furthest any outline reaches, as a share of its radius: the blot and
+  // the motif bulge out to 1 + 0.9 wobble, and every geometric form has its
+  // points at 1. A shape whose reach stops short of this pixel cannot cover
+  // it, so its outline is not worked out.
+  float reach = (uForm == 0 || uForm == 5 ? 1.0 + 0.9 * uWobble : 1.0) * 1.001;
   // A large shape reaches into its neighbours' cells and joins them.
   for (int j = -1; j <= 1; j++) {
     float cy = cy0 + float(j);
@@ -697,15 +702,17 @@ vec4 blobs(vec2 q, int base) {
       float r = length(d);
       vec2 key = vec2(mod(cx, KEY), mod(cy, KEY));
       int which = inkOf(cx, cy);
-      float spin = uVary * (hash(key) - 0.5) * TAU;
       float size = 1.0 + uVary * 0.3 * (hash(key.yx + 7.0) - 0.5);
-      float th = atan(d.y, d.x) + spin;
-      // Geometric shapes turn as they evolve, neighbours turning opposite ways, as gears do.
-      if (uForm >= 2 && uForm <= 4) th += (which == 1 ? -1.0 : 1.0) * uMorph * uTime * 0.6;
       vec2 pw = perInk ? byInk[which] : shown(which, classes, key);
       int n = (j + 1) * 3 + i + 1;
       at[n] = centre;
       info[n] = vec3(pw.x, uLinks * 0.25 * pw.y * size, float(which));
+      // Out of reach: no coverage, and a score below any shape that has some.
+      if (r > pw.y * 0.5 * size * reach + aa) continue;
+      float spin = uVary * (hash(key) - 0.5) * TAU;
+      float th = atan(d.y, d.x) + spin;
+      // Geometric shapes turn as they evolve, neighbours turning opposite ways, as gears do.
+      if (uForm >= 2 && uForm <= 4) th += (which == 1 ? -1.0 : 1.0) * uMorph * uTime * 0.6;
       float R = pw.y * 0.5 * size * form(th);
       // The last term lets a shape shrinking to nothing take its last pixel with it:
       // at R = 0 the edge's antialiasing alone would still half-cover the centre.
