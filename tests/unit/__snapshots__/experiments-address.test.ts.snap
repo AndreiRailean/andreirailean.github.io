@@ -601,6 +601,82 @@ exports[`melting > has not edited a slot in place 1`] = `
 
 exports[`melting > retires a slot by appending to the retired list, never by editing one 1`] = `[]`;
 
+exports[`patterns > has not edited a slot in place 1`] = `
+[
+  "mode enum lines|weave|tartan|blobs",
+  "scale num grid=1 origin=8 bits=9",
+  "angle num grid=1 origin=0 bits=8",
+  "weight num grid=0.01 origin=0.05 bits=7",
+  "cross num grid=1 origin=1 bits=2",
+  "stripes num grid=1 origin=2 bits=4",
+  "thread num grid=0.5 origin=1 bits=5",
+  "wobble num grid=0.01 origin=0 bits=7",
+  "layers num grid=1 origin=1 bits=2",
+  "ratio num grid=0.01 origin=0.5 bits=8",
+  "shift num grid=0.01 origin=0 bits=7",
+  "turn num grid=1 origin=0 bits=7",
+  "veil num grid=0.01 origin=0 bits=7",
+  "harmony enum mono|analogous|complementary|split|triad|square|bw",
+  "hue num grid=1 origin=0 bits=9",
+  "chroma num grid=0.005 origin=0 bits=6",
+  "light num grid=0.01 origin=0.2 bits=7",
+  "spread num grid=0.01 origin=0 bits=6",
+  "ground enum dark|light|tint",
+  "drift num grid=0.5 origin=0 bits=7",
+  "evolve num grid=0.01 origin=0 bits=8",
+  "morph num grid=0.01 origin=0 bits=7",
+  "spin num grid=0.5 origin=0 bits=6",
+  "seed num grid=1 origin=0 bits=20",
+  "timescale num grid=0.001 origin=0.1 bits=14",
+  "harmony enum mono|accent|analogous|complementary|split|triad|square|bw",
+  "lattice enum square|brick|hex",
+  "vary num grid=0.01 origin=0 bits=7",
+  "swatches bool",
+  "upper enum same|lines|weave|tartan|blobs",
+  "wave enum sine|zigzag",
+  "sett enum seeded|even",
+  "form enum blob|circle|polygon|star|flower|motif",
+  "sides num grid=1 origin=3 bits=4",
+  "presence num grid=0.01 origin=0 bits=7",
+  "osc1Shape enum sine|triangle|saw|square|random",
+  "osc1Period num grid=0.05 origin=0.25 bits=11",
+  "osc1Spread num grid=0.05 origin=0 bits=5",
+  "osc2Shape enum sine|triangle|saw|square|random",
+  "osc2Period num grid=0.05 origin=0.25 bits=11",
+  "osc2Spread num grid=0.05 origin=0 bits=5",
+  "osc3Shape enum sine|triangle|saw|square|random",
+  "osc3Period num grid=0.05 origin=0.25 bits=11",
+  "osc3Spread num grid=0.05 origin=0 bits=5",
+  "presenceBy enum slider|osc1|osc2|osc3",
+  "presencePer enum scene|ink|each",
+  "presenceTo num grid=0.01 origin=0 bits=7",
+  "weightBy enum slider|osc1|osc2|osc3",
+  "weightPer enum scene|ink|each",
+  "weightTo num grid=0.01 origin=0.05 bits=7",
+  "angleBy enum slider|osc1|osc2|osc3",
+  "angleTo num grid=1 origin=0 bits=8",
+  "shiftBy enum slider|osc1|osc2|osc3",
+  "shiftTo num grid=0.01 origin=0 bits=7",
+  "hueBy enum slider|osc1|osc2|osc3",
+  "hueTo num grid=1 origin=0 bits=9",
+  "weightTo num grid=0.01 origin=0 bits=7",
+  "hold num grid=0.01 origin=0 bits=7",
+  "wave enum sine|zigzag|steps",
+  "links num grid=0.01 origin=0 bits=7",
+  "sett enum seeded|even|camel|stewart",
+  "dyes enum harmony|sett",
+]
+`;
+
+exports[`patterns > retires a slot by appending to the retired list, never by editing one 1`] = `
+[
+  "13 harmony",
+  "30 wave",
+  "31 sett",
+  "49 weightTo",
+]
+`;
+
 exports[`psyxels > has not edited a slot in place 1`] = `
 [
   "seed num grid=1 origin=0 bits=20",
