@@ -24,6 +24,7 @@ const EXPECTED = [
   { slug: "hexgrid", title: "Hexgrid" },
   { slug: "kaleidoscope", title: "Kaleidoscope" },
   { slug: "melting", title: "Melting" },
+  { slug: "patterns", title: "Patterns" },
   { slug: "psyxels", title: "Psyxels" },
   { slug: "starry-night", title: "Starry Night" },
   { slug: "streakers", title: "Streakers" },
