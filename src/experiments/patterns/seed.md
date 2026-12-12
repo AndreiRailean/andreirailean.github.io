@@ -19,6 +19,17 @@ direction as it arrives. Verbatim. This file faces inward and records him;
 > others a combination of colours that work well together. black and white
 > patterns are also interesting.
 
+## 2026-12-12 — after the first build
+
+> i'm wondering if an oscillator could be used in this experiment
+
+> i'm keen to see a patterns with shapes that aren't amorphous blobs but are
+> more geometric. perhaps simple shapes like circles and triangles, but also
+> more advanced symmetric shapes. would also be good to see an alternating
+> pattern where shapes appear and disappear. for example one shape appears,
+> another disappears and they keep yo-yoing between. so in pebbles, for example
+> one pebble would fade out while the other fades in.
+
 ## Open questions
 
 The session's, not his. What was assumed, and what would settle it.

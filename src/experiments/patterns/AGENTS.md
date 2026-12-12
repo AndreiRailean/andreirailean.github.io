@@ -29,12 +29,28 @@ build could not answer. This file holds the traps.
   shows without being the main ink. In a tartan its stripes take the narrowest
   count and, when the seed drew none, the narrowest stripe takes it — see the
   trap below.
-- **The sett is half a repeat, mirrored.** `sett()` normalises the seeded
-  widths to sum to 1 over one repeat, the shader mirrors the second repeat, and
-  `settAt` breathes the widths with `morph` and renormalises, once a frame.
+- **The sett is half a repeat, mirrored, and counted in threads.** `sett()`
+  normalises the seeded widths to sum to 1 over one repeat and `settAt`
+  breathes them with `morph`, once a frame. `threadCount` rounds the repeat to
+  a whole number of threads near `thread`, and `threadsOf` dyes each thread
+  with the stripes it lies under — two inks and the second's share — into a
+  small texture the shader reads with `texelFetch`, mirroring the second half.
   Ink index 5 (`INKS`) is the ground. An **even** sett does not mirror:
   `count` equal stripes, ground alternating with the inks — two stripes in
   black and white with `thread` an eighth of `scale` is houndstooth.
+- **Shapes have a form.** `form()` in the shader gives the radius at an angle:
+  the seeded blot, or a circle, polygon, star, flower or seeded motif (the
+  blot's first three harmonics at multiples of `sides`). Every geometric form
+  has its points at 1 and goes from a circle at wobble 0 to its sharpest at 1.
+- **The oscillators are the section's** (`oscillator.ts`, `kit/oscillators.ts`,
+  `docs/adr/20261206-the-oscillator-is-a-base-element.md`). Five routes:
+  angle, offset and hue are one value for the scene, computed on the CPU by
+  `liveAt`; presence and weight can run per element, so the shader has its own
+  copy of the shapes (`oscWave`) and `voiced()` picks a value per line, ribbon
+  or shape. Per ink (`ink`, shown as "alternate") puts each ink class a fixed
+  step round the cycle — half on a checker and on lines, a third on brick and
+  hex — which is the yo-yo. GLSL's `random` uses its own hash, so it wanders
+  differently from the CPU's, which no one compares.
 - **The shape's outline is five harmonics** in angle, amplitudes and phases
   moved by `shapeAt` on the CPU. The shader checks the 3x3 neighbouring cells,
   so a large shape crosses its cell and joins its neighbours. The nearest
@@ -46,14 +62,24 @@ to 1) = 1.04`. Raise any of those factors past 1.3 and shapes are cut off
 - **Hex and brick lattices colour in three inks** by `(cx - floor(cy/2) - cy)
 mod 3`, the axial form of the triangular lattice's three-colouring; square
   uses a two-ink checker.
-- **Drift wraps at `WRAP` = 12 repeats** for float precision, which is seamless
-  only because every per-repeat phase in the shader comes round within 12: the
-  two-ink alternation (2), twill up to three over (6), the sett's mirror (2),
-  and `STEP`, the line and ribbon breathing, written as five twelfths of a
-  turn. A new per-repeat phase that is not a multiple of a twelfth of a turn
-  will jump every time the drift wraps.
+- **Drift is not wrapped.** It used to wrap at 12 repeats, and on a hex
+  lattice — rows repeat every √3, never a divisor of 12 — the whole field
+  jumped when it did: 33% of pixels changed across the wrap against 7% for the
+  same step elsewhere; square jumped 19% because `vary` hashed the cell number.
+  No one wrap suits every pattern (a triangular mesh repeats every √3/2 too),
+  so the position grows and the shader takes everything it hashes or feeds to
+  `sin` mod a small count first: cell keys mod `KEY` (48), line and ribbon
+  phases mod 12, a wave's along-line position mod 2. A new per-repeat term must
+  do the same, or it loses precision as the drift grows.
 
 ## Traps
+
+- **A stripe edge that cuts a thread breaks the twill into specks.** When
+  `settAt` breathed widths continuously and the shader coloured each pixel by
+  its position in the sett, an edge moving through a thread left a sliver of it
+  in the other ink, and the twill chopped the sliver into flicker. In slow
+  motion houndstooth looked like a broken screen. Colour per thread
+  (`threadsOf`), never per pixel.
 
 - **`measure()` cannot see what is finer than its probe.** It reads the
   canvas back at 320 columns; at 96 it read a 4 px accent stripe on a 1280 px

@@ -1,4 +1,20 @@
 import { TIMESCALE_SLOT, timescaleControl, timescaleTrack } from "@/experiments/kit/speed"
+import {
+  oscPeriodControl,
+  oscRoutes,
+  oscShapeControl,
+  oscSpreadControl,
+  sourceControl,
+} from "@/experiments/kit/oscillators"
+import {
+  OSC_PERIOD_TRACK,
+  OSC_SHAPES,
+  OSC_SPREAD_TRACK,
+  oscSlots,
+  sourceSlot,
+  sourcesOf,
+  type OscShape,
+} from "@/experiments/oscillator"
 import { clamp, onTracks, oneOf, packedAddress, reroller } from "@/experiments/settings-plumbing"
 import type { Slot } from "@/experiments/address"
 import type { Control as KitControl, Track } from "@/experiments/kit/controls"
@@ -27,6 +43,16 @@ export type Lattice = "square" | "brick" | "hex"
 export type Upper = "same" | Mode
 export type Wave = "sine" | "zigzag"
 export type SettKind = "seeded" | "even"
+/** A shape's outline: the seeded amorphous one, or a geometric one. */
+export type Form = "blob" | "circle" | "polygon" | "star" | "flower" | "motif"
+/** What a control follows: its slider, or one of the oscillators. */
+export type Source = "slider" | "osc1" | "osc2" | "osc3"
+/**
+ * How many copies of an oscillator a control runs: one for the whole scene;
+ * one per ink, each set of shapes or lines a fixed step round the cycle from
+ * the next, so they take turns; or one for each shape, line or ribbon.
+ */
+export type Voice = "scene" | "ink" | "each"
 
 export type Settings = {
   /** Which pattern: lines, woven ribbons, a tartan sett, or repeated amorphous shapes. */
@@ -53,6 +79,12 @@ export type Settings = {
   lattice: Lattice
   /** Shapes: how far each cell's shape is turned and sized from its neighbours'. */
   vary: number
+  /** Shapes: the outline — amorphous, or a circle, polygon, star, flower or seeded symmetric motif. */
+  form: Form
+  /** Shapes: the polygon's sides, the star's points, the flower's petals, the motif's symmetry. */
+  sides: number
+  /** How much of each shape, line or ribbon shows: 1 all of it, 0 none. */
+  presence: number
   /** Copies of the pattern laid over each other. */
   layers: number
   /** The pattern the layers above the first draw: the same one, or another. */
@@ -87,6 +119,42 @@ export type Settings = {
   spin: number
   /** Whether the palette is shown as swatches at the foot of the frame. */
   swatches: boolean
+  /** Oscillator 1's shape. */
+  osc1Shape: OscShape
+  /** Oscillator 1's period, in seconds. */
+  osc1Period: number
+  /** How far each copy's period strays from oscillator 1's, as a share of it. */
+  osc1Spread: number
+  osc2Shape: OscShape
+  osc2Period: number
+  osc2Spread: number
+  osc3Shape: OscShape
+  osc3Period: number
+  osc3Spread: number
+  /** What presence follows: its slider, or an oscillator between the slider and `presenceTo`. */
+  presenceBy: Source
+  /** How many copies of its oscillator presence runs. */
+  presencePer: Voice
+  /** The other end of presence's oscillation. */
+  presenceTo: number
+  /** What weight follows: its slider, or an oscillator between the slider and `weightTo`. */
+  weightBy: Source
+  /** How many copies of its oscillator weight runs. */
+  weightPer: Voice
+  /** The other end of weight's oscillation. */
+  weightTo: number
+  /** What the pattern's angle follows: its slider, or an oscillator between the slider and `angleTo`. */
+  angleBy: Source
+  /** The other end of the angle's oscillation. */
+  angleTo: number
+  /** What the layers' offset follows: its slider, or an oscillator between the slider and `shiftTo`. */
+  shiftBy: Source
+  /** The other end of the offset's oscillation. */
+  shiftTo: number
+  /** What the hue follows: its slider, or an oscillator between the slider and `hueTo`. */
+  hueBy: Source
+  /** The other end of the hue's oscillation. */
+  hueTo: number
   seed: number
   /** The speed control's value: a multiple of `CLOCK_RATE`. The kit's — `kit/speed.ts`. */
   timescale: number
@@ -94,7 +162,21 @@ export type Settings = {
 
 export type NumericKey = Exclude<
   keyof Settings,
-  "mode" | "harmony" | "ground" | "lattice" | "swatches" | "upper" | "wave" | "sett"
+  | "mode"
+  | "harmony"
+  | "ground"
+  | "lattice"
+  | "swatches"
+  | "upper"
+  | "wave"
+  | "sett"
+  | "form"
+  | "osc1Shape"
+  | "osc2Shape"
+  | "osc3Shape"
+  | Route
+  | "presencePer"
+  | "weightPer"
 >
 
 export type Control = KitControl<string & keyof Settings>
@@ -106,10 +188,19 @@ export const LATTICES: Lattice[] = ["square", "brick", "hex"]
 export const UPPERS: Upper[] = ["same", "lines", "weave", "tartan", "blobs"]
 export const WAVES: Wave[] = ["sine", "zigzag"]
 export const SETTS: SettKind[] = ["seeded", "even"]
+export const FORMS: Form[] = ["blob", "circle", "polygon", "star", "flower", "motif"]
+export const VOICES: Voice[] = ["scene", "ink", "each"]
+/** How many oscillators the bank holds. */
+export const OSC_COUNT = 3
+export const SOURCES = sourcesOf(OSC_COUNT) as Source[]
+
+/** Every setting that can follow an oscillator in place of its slider. */
+export const ROUTES = ["presenceBy", "weightBy", "angleBy", "shiftBy", "hueBy"] as const
+export type Route = (typeof ROUTES)[number]
 
 const SEED_BOUNDS = { min: 0, max: 999_999 }
 
-export const GROUP_ORDER = ["pattern", "layers", "colour", "motion"] as const
+export const GROUP_ORDER = ["pattern", "layers", "colour", "motion", "osc 1", "osc 2", "osc 3"] as const
 
 const unit = (v: number) => v.toFixed(2)
 
@@ -118,6 +209,33 @@ export function uses(settings: Settings, mode: Mode): boolean {
   return settings.mode === mode || (settings.layers > 1 && settings.upper === mode)
 }
 const degrees = (v: number) => `${Math.round(v)}°`
+
+/** Whether a pattern that has elements to fade or size — lines, ribbons, shapes — is drawn. */
+const hasElements = (settings: Settings) => (["lines", "weave", "blobs"] as Mode[]).some((m) => uses(settings, m))
+
+/** Whether a route's own control does nothing in this scene, so whatever it follows moves nothing. */
+const routeOff = (settings: Settings, route: Route): boolean => {
+  switch (route) {
+    case "presenceBy":
+    case "weightBy":
+      return !hasElements(settings)
+    case "shiftBy":
+      return settings.layers === 1
+    case "hueBy":
+      return settings.harmony === "bw"
+    default:
+      return false
+  }
+}
+
+const routes = oscRoutes<Settings, Route>(ROUTES, routeOff)
+/** Whether anything in the scene follows oscillator `osc`. */
+export const usesOsc = routes.usesOsc
+/** Whether anything runs more than one copy of oscillator `osc`, so its spread does something. */
+const copiesOf = routes.copiesOf
+
+const VOICE_HINT =
+  "How many copies of the oscillator this runs. Scene: one, so everything moves together. Alternate: one per ink, each a fixed step round the cycle from the next, so as one set of shapes or lines fades out the next fades in — on a square lattice and on lines the two sets take turns exactly; on brick and hex the three go round in turn. Each: every shape, line or ribbon runs its own copy from its own point in the cycle. Tartan has no elements of its own and follows the scene's copy."
 const px = (v: number) => `${Math.round(v)}px`
 
 export const CONTROLS: Control[] = [
@@ -126,6 +244,7 @@ export const CONTROLS: Control[] = [
     key: "mode",
     label: "pattern",
     group: "pattern",
+    select: true,
     options: [
       { value: "lines", label: "lines" },
       { value: "weave", label: "weave" },
@@ -156,6 +275,26 @@ export const CONTROLS: Control[] = [
     format: degrees,
     hint: "The turn of the whole pattern.",
   },
+  /* @__PURE__ */ sourceControl({
+    key: "angleBy",
+    label: "angle by",
+    group: "pattern",
+    own: "slider",
+    count: OSC_COUNT,
+    hint: "Whether the pattern's angle is the slider's, or swings with an oscillator between the slider and angle to.",
+  }),
+  {
+    kind: "slider",
+    key: "angleTo",
+    label: "angle to",
+    group: "pattern",
+    min: 0,
+    max: 180,
+    step: 1,
+    format: degrees,
+    hint: "The other end of the angle's swing.",
+    inert: (settings: Settings) => settings.angleBy === "slider",
+  },
   {
     kind: "slider",
     key: "weight",
@@ -166,7 +305,41 @@ export const CONTROLS: Control[] = [
     step: 0.01,
     format: unit,
     hint: "How much of each repeat is ink: a line's width, a ribbon's, a shape's size. Large shapes run into their neighbours.",
-    inert: (settings: Settings) => !["lines", "weave", "blobs"].some((m) => uses(settings, m as Mode)),
+    inert: (settings: Settings) => !hasElements(settings),
+  },
+  /* @__PURE__ */ sourceControl({
+    key: "weightBy",
+    label: "weight by",
+    group: "pattern",
+    own: "slider",
+    count: OSC_COUNT,
+    hint: "Whether weight is the slider's, or follows an oscillator between the slider and weight to, so shapes swell and shrink and lines thicken and thin.",
+    inert: (settings: Settings) => !hasElements(settings),
+  }),
+  {
+    kind: "choice",
+    key: "weightPer",
+    label: "weight per",
+    group: "pattern",
+    options: [
+      { value: "scene", label: "scene" },
+      { value: "ink", label: "alternate" },
+      { value: "each", label: "each" },
+    ],
+    hint: VOICE_HINT,
+    inert: (settings: Settings) => settings.weightBy === "slider" || !hasElements(settings),
+  },
+  {
+    kind: "slider",
+    key: "weightTo",
+    label: "weight to",
+    group: "pattern",
+    min: 0.05,
+    max: 0.95,
+    step: 0.01,
+    format: unit,
+    hint: "The other end of weight's oscillation, from the weight slider to here.",
+    inert: (settings: Settings) => settings.weightBy === "slider" || !hasElements(settings),
   },
   {
     kind: "slider",
@@ -213,7 +386,7 @@ export const CONTROLS: Control[] = [
     max: 16,
     step: 0.5,
     format: (v) => `${v.toFixed(1)}px`,
-    hint: "Tartan: the width of one thread. Small reads as cloth, where crossing stripes mix; large shows the twill's diagonal steps.",
+    hint: "Tartan: the width of one thread, rounded so a repeat is a whole number of threads. Small reads as cloth, where crossing stripes mix; large shows the twill's diagonal steps. As a stripe widens, the thread at its edge takes on its ink whole.",
     inert: (settings: Settings) => settings.mode !== "tartan" && settings.upper !== "tartan",
   },
   {
@@ -266,6 +439,81 @@ export const CONTROLS: Control[] = [
     inert: (settings: Settings) => !uses(settings, "blobs"),
   },
   {
+    kind: "choice",
+    key: "form",
+    label: "shape",
+    group: "pattern",
+    select: true,
+    options: [
+      { value: "blob", label: "amorphous" },
+      { value: "circle", label: "circle" },
+      { value: "polygon", label: "polygon" },
+      { value: "star", label: "star" },
+      { value: "flower", label: "flower" },
+      { value: "motif", label: "symmetric motif" },
+    ],
+    hint: "Shapes: the outline every cell draws. Amorphous is the seed's blot. Circle, polygon, star and flower are geometric; wobble takes each from a circle (0) to its sharpest (1). Symmetric motif is a seeded outline folded round on itself as many times as sides says, as a rosette or a snowflake is, and it changes shape as it evolves.",
+    inert: (settings: Settings) => !uses(settings, "blobs"),
+  },
+  {
+    kind: "slider",
+    key: "sides",
+    label: "sides",
+    group: "pattern",
+    min: 3,
+    max: 12,
+    step: 1,
+    format: (v) => String(Math.round(v)),
+    hint: "Shapes: the polygon's sides, the star's points, the flower's petals, or how many times the motif repeats round its centre.",
+    inert: (settings: Settings) => !uses(settings, "blobs") || settings.form === "blob" || settings.form === "circle",
+  },
+  {
+    kind: "slider",
+    key: "presence",
+    label: "presence",
+    group: "pattern",
+    min: 0,
+    max: 1,
+    step: 0.01,
+    format: unit,
+    hint: "How much of each shape, line or ribbon shows: 1 all of it, 0 none. Follow an oscillator per ink and the shapes take turns, one set fading out as the next fades in.",
+    inert: (settings: Settings) => !hasElements(settings),
+  },
+  /* @__PURE__ */ sourceControl({
+    key: "presenceBy",
+    label: "presence by",
+    group: "pattern",
+    own: "slider",
+    count: OSC_COUNT,
+    hint: "Whether presence is the slider's, or follows an oscillator between the slider and presence to.",
+    inert: (settings: Settings) => !hasElements(settings),
+  }),
+  {
+    kind: "choice",
+    key: "presencePer",
+    label: "presence per",
+    group: "pattern",
+    options: [
+      { value: "scene", label: "scene" },
+      { value: "ink", label: "alternate" },
+      { value: "each", label: "each" },
+    ],
+    hint: VOICE_HINT,
+    inert: (settings: Settings) => settings.presenceBy === "slider" || !hasElements(settings),
+  },
+  {
+    kind: "slider",
+    key: "presenceTo",
+    label: "presence to",
+    group: "pattern",
+    min: 0,
+    max: 1,
+    step: 0.01,
+    format: unit,
+    hint: "The other end of presence's oscillation, from the presence slider to here.",
+    inert: (settings: Settings) => settings.presenceBy === "slider" || !hasElements(settings),
+  },
+  {
     kind: "slider",
     key: "layers",
     label: "layers",
@@ -281,7 +529,7 @@ export const CONTROLS: Control[] = [
     key: "upper",
     label: "upper layers",
     group: "layers",
-    stacked: true,
+    select: true,
     options: [
       { value: "same", label: "the same pattern" },
       { value: "lines", label: "lines" },
@@ -316,6 +564,27 @@ export const CONTROLS: Control[] = [
     hint: "How far each layer sits from the one below, in repeats. 0.5 puts a layer's lines between the lines below it.",
     inert: (settings: Settings) => settings.layers === 1,
   },
+  /* @__PURE__ */ sourceControl({
+    key: "shiftBy",
+    label: "offset by",
+    group: "layers",
+    own: "slider",
+    count: OSC_COUNT,
+    hint: "Whether the layers' offset is the slider's, or slides back and forth with an oscillator between the slider and offset to, so the layers fall into register and out again.",
+    inert: (settings: Settings) => settings.layers === 1,
+  }),
+  {
+    kind: "slider",
+    key: "shiftTo",
+    label: "offset to",
+    group: "layers",
+    min: 0,
+    max: 1,
+    step: 0.01,
+    format: unit,
+    hint: "The other end of the offset's swing.",
+    inert: (settings: Settings) => settings.layers === 1 || settings.shiftBy === "slider",
+  },
   {
     kind: "slider",
     key: "turn",
@@ -345,7 +614,7 @@ export const CONTROLS: Control[] = [
     key: "harmony",
     label: "harmony",
     group: "colour",
-    stacked: true,
+    select: true,
     options: [
       { value: "mono", label: "one hue" },
       { value: "accent", label: "one hue and an accent" },
@@ -368,6 +637,27 @@ export const CONTROLS: Control[] = [
     step: 1,
     format: degrees,
     hint: "The hue the harmony is turned about, and the colour of these controls.",
+  },
+  /* @__PURE__ */ sourceControl({
+    key: "hueBy",
+    label: "hue by",
+    group: "colour",
+    own: "slider",
+    count: OSC_COUNT,
+    hint: "Whether the hue is the slider's, or rocks with an oscillator between the slider and hue to. The inks keep their relationship as the harmony swings.",
+    inert: (settings: Settings) => settings.harmony === "bw",
+  }),
+  {
+    kind: "slider",
+    key: "hueTo",
+    label: "hue to",
+    group: "colour",
+    min: 0,
+    max: 360,
+    step: 1,
+    format: degrees,
+    hint: "The other end of the hue's swing.",
+    inert: (settings: Settings) => settings.harmony === "bw" || settings.hueBy === "slider",
   },
   {
     kind: "slider",
@@ -469,6 +759,24 @@ export const CONTROLS: Control[] = [
     labels: ["hidden", "shown"],
     hint: "Shows the ground and the five inks as swatches at the foot of the frame, so the harmony can be read apart from the pattern.",
   },
+  /* @__PURE__ */ oscShapeControl(1, { inert: (settings: Settings) => !usesOsc(settings, "osc1") }),
+  /* @__PURE__ */ oscPeriodControl(1, { inert: (settings: Settings) => !usesOsc(settings, "osc1") }),
+  /* @__PURE__ */ oscSpreadControl(1, {
+    copies: "per ink or for each element",
+    inert: (settings: Settings) => !copiesOf(settings, "osc1"),
+  }),
+  /* @__PURE__ */ oscShapeControl(2, { inert: (settings: Settings) => !usesOsc(settings, "osc2") }),
+  /* @__PURE__ */ oscPeriodControl(2, { inert: (settings: Settings) => !usesOsc(settings, "osc2") }),
+  /* @__PURE__ */ oscSpreadControl(2, {
+    copies: "per ink or for each element",
+    inert: (settings: Settings) => !copiesOf(settings, "osc2"),
+  }),
+  /* @__PURE__ */ oscShapeControl(3, { inert: (settings: Settings) => !usesOsc(settings, "osc3") }),
+  /* @__PURE__ */ oscPeriodControl(3, { inert: (settings: Settings) => !usesOsc(settings, "osc3") }),
+  /* @__PURE__ */ oscSpreadControl(3, {
+    copies: "per ink or for each element",
+    inert: (settings: Settings) => !copiesOf(settings, "osc3"),
+  }),
   /* @__PURE__ */ timescaleControl(),
 ]
 
@@ -502,6 +810,30 @@ export const DEFAULT_SETTINGS: Settings = {
   morph: 0.3,
   spin: 0,
   swatches: false,
+  form: "blob",
+  sides: 6,
+  presence: 1,
+  osc1Shape: "sine",
+  osc1Period: 8,
+  osc1Spread: 0,
+  osc2Shape: "triangle",
+  osc2Period: 20,
+  osc2Spread: 0,
+  osc3Shape: "random",
+  osc3Period: 12,
+  osc3Spread: 0,
+  presenceBy: "slider",
+  presencePer: "ink",
+  presenceTo: 0,
+  weightBy: "slider",
+  weightPer: "ink",
+  weightTo: 0.2,
+  angleBy: "slider",
+  angleTo: 30,
+  shiftBy: "slider",
+  shiftTo: 0,
+  hueBy: "slider",
+  hueTo: 210,
   seed: 1,
   timescale: 1,
 }
@@ -529,6 +861,19 @@ export const TRACKS: Partial<Record<NumericKey, Track>> = {
   evolve: { min: 0, max: 2, step: 0.01 },
   morph: { min: 0, max: 1, step: 0.01 },
   spin: { min: 0, max: 30, step: 0.5 },
+  sides: { min: 3, max: 12, step: 1 },
+  presence: { min: 0, max: 1, step: 0.01 },
+  osc1Period: OSC_PERIOD_TRACK,
+  osc1Spread: OSC_SPREAD_TRACK,
+  osc2Period: OSC_PERIOD_TRACK,
+  osc2Spread: OSC_SPREAD_TRACK,
+  osc3Period: OSC_PERIOD_TRACK,
+  osc3Spread: OSC_SPREAD_TRACK,
+  presenceTo: { min: 0, max: 1, step: 0.01 },
+  weightTo: { min: 0.05, max: 0.95, step: 0.01 },
+  angleTo: { min: 0, max: 180, step: 1 },
+  shiftTo: { min: 0, max: 1, step: 0.01 },
+  hueTo: { min: 0, max: 360, step: 1 },
   timescale: timescaleTrack(),
 }
 
@@ -556,6 +901,17 @@ export function normalizeSettings(patch: Partial<Settings>, base: Settings = DEF
     upper: oneOf(UPPERS, merged.upper, base.upper),
     wave: oneOf(WAVES, merged.wave, base.wave),
     sett: oneOf(SETTS, merged.sett, base.sett),
+    form: oneOf(FORMS, merged.form, base.form),
+    osc1Shape: oneOf(OSC_SHAPES, merged.osc1Shape, base.osc1Shape),
+    osc2Shape: oneOf(OSC_SHAPES, merged.osc2Shape, base.osc2Shape),
+    osc3Shape: oneOf(OSC_SHAPES, merged.osc3Shape, base.osc3Shape),
+    presenceBy: oneOf(SOURCES, merged.presenceBy, base.presenceBy),
+    presencePer: oneOf(VOICES, merged.presencePer, base.presencePer),
+    weightBy: oneOf(SOURCES, merged.weightBy, base.weightBy),
+    weightPer: oneOf(VOICES, merged.weightPer, base.weightPer),
+    angleBy: oneOf(SOURCES, merged.angleBy, base.angleBy),
+    shiftBy: oneOf(SOURCES, merged.shiftBy, base.shiftBy),
+    hueBy: oneOf(SOURCES, merged.hueBy, base.hueBy),
   }
 
   for (const [key, bound] of Object.entries(BOUNDS) as [NumericKey, { min: number; max: number }][]) {
@@ -612,6 +968,24 @@ export const REGISTRY: readonly Slot[] = [
   { key: "upper", kind: "enum", options: ["same", "lines", "weave", "tartan", "blobs"] },
   { key: "wave", kind: "enum", options: ["sine", "zigzag"] },
   { key: "sett", kind: "enum", options: ["seeded", "even"] },
+  { key: "form", kind: "enum", options: ["blob", "circle", "polygon", "star", "flower", "motif"] },
+  { key: "sides", kind: "num", grid: 1, origin: 3, bits: 4 },
+  { key: "presence", kind: "num", grid: 0.01, origin: 0, bits: 7 },
+  ...oscSlots(1),
+  ...oscSlots(2),
+  ...oscSlots(3),
+  sourceSlot("presenceBy", OSC_COUNT),
+  { key: "presencePer", kind: "enum", options: ["scene", "ink", "each"] },
+  { key: "presenceTo", kind: "num", grid: 0.01, origin: 0, bits: 7 },
+  sourceSlot("weightBy", OSC_COUNT),
+  { key: "weightPer", kind: "enum", options: ["scene", "ink", "each"] },
+  { key: "weightTo", kind: "num", grid: 0.01, origin: 0.05, bits: 7 },
+  sourceSlot("angleBy", OSC_COUNT),
+  { key: "angleTo", kind: "num", grid: 1, origin: 0, bits: 8 },
+  sourceSlot("shiftBy", OSC_COUNT),
+  { key: "shiftTo", kind: "num", grid: 0.01, origin: 0, bits: 7 },
+  sourceSlot("hueBy", OSC_COUNT),
+  { key: "hueTo", kind: "num", grid: 1, origin: 0, bits: 9 },
 ]
 
 export const { settingsToQuery, urlForSettings, settingsFromQuery, namesASetting } = packedAddress<Settings>({

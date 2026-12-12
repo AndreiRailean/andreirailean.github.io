@@ -21,13 +21,18 @@ import { wrapHue } from "@/experiments/simulation/colour"
 import { context2d, fitCanvas } from "@/experiments/simulation/canvas"
 import { steadyLoop } from "@/experiments/simulation/loop"
 import { hashSeed, makeRng } from "@/experiments/random"
+import { bankOsc, between, OSC_SHAPES, oscValue } from "@/experiments/oscillator"
 import {
   CLOCK_RATE,
+  FORMS,
   LATTICES,
   MODES,
   type Harmony,
+  type Mode,
   type Settings,
   type SettKind,
+  type Source,
+  type Voice,
 } from "@/experiments/patterns/settings"
 
 export type Rgb = [number, number, number]
@@ -36,17 +41,8 @@ export type Rgb = [number, number, number]
 export const INKS = 5
 /** Where "one hue and an accent" puts its accent among the inks. */
 const ACCENT = 3
-/** The tartan sett's stripe count the shader can hold. */
-const MAX_STRIPES = 12
 /** Harmonics in a shape's outline. */
 const HARMONICS = 5
-/**
- * The drift offsets are wrapped at this many repeats, which every mode's
- * pattern repeats within — two-ink alternation (2), twill up to 3 over (6), the
- * sett's mirror (2), and the per-line phase, written as a twelfth of a turn.
- * Wrapping keeps float precision; wrapping at a multiple keeps it seamless.
- */
-const WRAP = 12
 
 // ---------------------------------------------------------------- colour
 //
@@ -241,6 +237,57 @@ export function shape(seed: number): Harmonic[] {
   return raw.map((h) => ({ ...h, amp: h.amp / total }))
 }
 
+// ---------------------------------------------------------------- threads
+
+/** A thread's dye: its main ink, a second ink it shares, and the second's share of it. 5 is the ground. */
+export type ThreadDye = { a: number; b: number; f: number }
+
+/**
+ * Half a sett counted in threads, as cloth is: `count` threads, each dyed with
+ * the stripes it lies under. A thread a stripe's edge crosses takes both inks
+ * in proportion, so as a stripe widens the next thread darkens into it whole,
+ * rather than the edge cutting a thread into a sliver the twill then breaks
+ * into specks. That sliver is what made houndstooth look broken in motion.
+ */
+export function threadsOf(stripes: Stripe[], count: number): ThreadDye[] {
+  const edges: number[] = []
+  let acc = 0
+  for (const s of stripes) edges.push((acc += s.width))
+  const out: ThreadDye[] = []
+  let k = 0
+  for (let j = 0; j < count; j++) {
+    const lo = j / count
+    const hi = (j + 1) / count
+    // Overlap of each stripe with [lo, hi], keeping the two largest.
+    let a = -1
+    let wa = 0
+    let b = -1
+    let wb = 0
+    while (k < stripes.length - 1 && edges[k]! <= lo) k++
+    for (let m = k; m < stripes.length; m++) {
+      const start = m === 0 ? 0 : edges[m - 1]!
+      if (start >= hi) break
+      const w = Math.min(hi, edges[m]!) - Math.max(lo, start)
+      if (w <= 0) continue
+      const inkIndex = stripes[m]!.ink
+      if (inkIndex === a) wa += w
+      else if (inkIndex === b) wb += w
+      else if (w > wa) {
+        b = a
+        wb = wa
+        a = inkIndex
+        wa = w
+      } else if (w > wb) {
+        b = inkIndex
+        wb = w
+      }
+    }
+    if (wb > wa) [a, wa, b, wb] = [b, wb, a, wa]
+    out.push({ a: Math.max(0, a), b: b < 0 ? Math.max(0, a) : b, f: wa + wb > 0 ? wb / (wa + wb) : 0 })
+  }
+  return out
+}
+
 // ---------------------------------------------------------------- shaders
 
 const VERTEX = `#version 300 es
@@ -249,18 +296,26 @@ void main() {
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`
 
+/** The thread texture's width; a layer's half sett wraps onto `THREAD_ROWS` rows of it. */
+const THREAD_COLS = 1024
+const THREAD_ROWS = 4
+/** Most threads in half a sett: the largest repeat over the finest thread, with a little room. */
+const MAX_THREADS = THREAD_COLS * THREAD_ROWS
+
+/** Routes the shader runs per element: presence, then weight. */
+const PRESENCE = 0
+const WEIGHT = 1
+
 const FRAGMENT = `#version 300 es
 precision highp float;
+precision highp int;
 
 uniform vec2 uRes;
 uniform float uDpr;
 uniform int uMode;
 uniform float uScale;
 uniform float uAngle;
-uniform float uWeight;
 uniform int uCross;
-uniform int uStripes;
-uniform float uThread;
 uniform float uWobble;
 uniform int uLayers;
 uniform float uRatio;
@@ -272,27 +327,82 @@ uniform float uTime;
 uniform vec2 uDrift[3];
 uniform vec3 uInks[${INKS}];
 uniform vec3 uGround;
-uniform vec2 uSett[${MAX_STRIPES}];
 uniform vec2 uShape[${HARMONICS}];
 uniform int uLattice;
 uniform float uVary;
 uniform int uUpper;
 uniform int uZigzag;
 uniform int uMirror;
+uniform int uForm;
+uniform float uSides;
+uniform int uThreads[3];
+uniform highp sampler2D uThreadTex;
+uniform float uOscTime;
+// Per element route — 0 presence, 1 weight: its voice (0 one value for the
+// scene, 1 one copy per ink, 2 one per element), that value, the oscillator
+// (shape, period, spread) and the two ends it swings between.
+uniform int uVoice[2];
+uniform float uScene[2];
+uniform vec3 uOsc[2];
+uniform vec2 uEnds[2];
 
 out vec4 outColor;
 
 const float TAU = 6.28318530718;
 const float PI = 3.14159265359;
-// A per-repeat phase that comes round every ${WRAP} repeats, so wrapping the drift is seamless.
-const float STEP = TAU * 5.0 / ${WRAP}.0;
+// A per-repeat phase that comes round every 12 repeats. Indices are taken mod
+// 12 before they are multiplied, because the drift is not wrapped and sin()
+// of a large angle loses its precision.
+const float STEP = TAU * 5.0 / 12.0;
+// Cells are keyed for hashing mod this, which keeps the hash's argument small.
+const float KEY = 48.0;
 
 vec3 ink(int i) { return uInks[i % ${INKS}]; }
+vec3 dye(int c, int base) { return c >= ${INKS} ? uGround : ink(base + c); }
 
 vec2 rot(vec2 p, float a) {
   float c = cos(a);
   float s = sin(a);
   return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+}
+
+float hash(vec2 c) {
+  return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// The kit's oscillator shapes — oscillator.ts's waveAt — in order: sine,
+// triangle, saw, square, random. Random eases between values drawn per cycle.
+float oscWave(float shape, float x, float key) {
+  float f = fract(x);
+  if (shape < 0.5) return 0.5 - 0.5 * cos(TAU * f);
+  if (shape < 1.5) return f < 0.5 ? 2.0 * f : 2.0 - 2.0 * f;
+  if (shape < 2.5) return f;
+  if (shape < 3.5) return f < 0.5 ? 0.0 : 1.0;
+  float i = mod(floor(x), 4096.0);
+  float e = f * f * (3.0 - 2.0 * f);
+  return mix(hash(vec2(key, i)), hash(vec2(key, i + 1.0)), e);
+}
+
+// A route's value for one element: its ink class out of \`classes\`, and its key.
+float voiced(int r, int cls, int classes, vec2 key) {
+  int v = uVoice[r];
+  if (v == 0) return uScene[r];
+  vec3 o = uOsc[r];
+  float phase;
+  float stray;
+  float k;
+  if (v == 1) {
+    // Per ink: each class a fixed step round the cycle from the next, so they take turns.
+    phase = float(cls) / float(classes);
+    k = float(cls) + 1.0;
+    stray = 2.0 * hash(vec2(k, 17.0)) - 1.0;
+  } else {
+    phase = hash(key + 31.0);
+    stray = 2.0 * hash(key + 57.0) - 1.0;
+    k = floor(hash(key + 91.0) * 997.0);
+  }
+  float period = max(0.05, o.y * (1.0 + min(0.95, o.z) * stray));
+  return mix(uEnds[r].x, uEnds[r].y, oscWave(o.x, uOscTime / period + phase, k));
 }
 
 // Each mode returns premultiplied colour and coverage.
@@ -309,14 +419,17 @@ vec4 lines(vec2 q, int base, float t) {
     float a = float(k) * PI / float(uCross);
     vec2 n = vec2(cos(a), sin(a));
     vec2 tg = vec2(-n.y, n.x);
-    float along = dot(q, tg);
+    float along = mod(dot(q, tg), 2.0);
     float s = dot(q, n) + uWobble * 0.35 * wave(along * PI + float(k) * 1.7 + uMorph * t * TAU * 0.25);
     float idx = floor(s);
-    float w = clamp(uWeight * (1.0 + uMorph * 0.9 * sin(t * TAU * 0.2 + idx * STEP + float(k) * 2.1)), 0.0, 0.98);
+    int parity = int(mod(idx, 2.0));
+    vec2 key = vec2(mod(idx, KEY), float(k));
+    float w0 = voiced(${WEIGHT}, parity, 2, key);
+    float w = clamp(w0 * (1.0 + uMorph * 0.9 * sin(t * TAU * 0.2 + mod(idx, 12.0) * STEP + float(k) * 2.1)), 0.0, 0.98);
     float d = abs(fract(s) - 0.5);
     float aa = fwidth(s);
-    float c = 1.0 - smoothstep(w * 0.5 - aa, w * 0.5 + aa, d);
-    vec3 col = ink(base + 2 * k + int(mod(idx, 2.0)));
+    float c = (1.0 - smoothstep(w * 0.5 - aa, w * 0.5 + aa, d)) * clamp(voiced(${PRESENCE}, parity, 2, key), 0.0, 1.0);
+    vec3 col = ink(base + 2 * k + parity);
     o = o * (1.0 - c) + vec4(col * c, c);
   }
   return o;
@@ -325,18 +438,22 @@ vec4 lines(vec2 q, int base, float t) {
 vec4 weave(vec2 q, int base, float t) {
   vec2 cell = floor(q);
   vec2 f = fract(q) - 0.5;
-  float wx = clamp(uWeight * (1.0 + uMorph * 0.6 * sin(t * TAU * 0.15 + cell.x * STEP)), 0.02, 1.0);
-  float wy = clamp(uWeight * (1.0 + uMorph * 0.6 * sin(t * TAU * 0.15 + cell.y * STEP + 1.3)), 0.02, 1.0);
+  int px = int(mod(cell.x, 2.0));
+  int py = int(mod(cell.y, 2.0));
+  vec2 kx = vec2(mod(cell.x, KEY), 0.0);
+  vec2 ky = vec2(mod(cell.y, KEY), 1.0);
+  float wx = clamp(voiced(${WEIGHT}, px, 2, kx) * (1.0 + uMorph * 0.6 * sin(t * TAU * 0.15 + mod(cell.x, 12.0) * STEP)), 0.02, 1.0);
+  float wy = clamp(voiced(${WEIGHT}, py, 2, ky) * (1.0 + uMorph * 0.6 * sin(t * TAU * 0.15 + mod(cell.y, 12.0) * STEP + 1.3)), 0.02, 1.0);
   vec2 aa = fwidth(q);
-  float cWarp = 1.0 - smoothstep(wx * 0.5 - aa.x, wx * 0.5 + aa.x, abs(f.x));
-  float cWeft = 1.0 - smoothstep(wy * 0.5 - aa.y, wy * 0.5 + aa.y, abs(f.y));
+  float cWarp = (1.0 - smoothstep(wx * 0.5 - aa.x, wx * 0.5 + aa.x, abs(f.x))) * clamp(voiced(${PRESENCE}, px, 2, kx), 0.0, 1.0);
+  float cWeft = (1.0 - smoothstep(wy * 0.5 - aa.y, wy * 0.5 + aa.y, abs(f.y))) * clamp(voiced(${PRESENCE}, py, 2, ky), 0.0, 1.0);
   float n = float(uCross);
   bool warpOver = mod(cell.x + cell.y, 2.0 * n) < n;
   // Rounded across its width, as a ribbon is.
   float sWarp = 0.72 + 0.28 * cos(PI * clamp(f.x / wx, -0.5, 0.5));
   float sWeft = 0.72 + 0.28 * cos(PI * clamp(f.y / wy, -0.5, 0.5));
-  vec3 warpInk = ink(base + int(mod(cell.x, 2.0))) * sWarp;
-  vec3 weftInk = ink(base + 2 + int(mod(cell.y, 2.0))) * sWeft;
+  vec3 warpInk = ink(base + px) * sWarp;
+  vec3 weftInk = ink(base + 2 + py) * sWeft;
   vec3 top = warpOver ? warpInk : weftInk;
   vec3 bottom = warpOver ? weftInk : warpInk;
   float cTop = warpOver ? cWarp : cWeft;
@@ -348,59 +465,88 @@ vec4 weave(vec2 q, int base, float t) {
   return o * (1.0 - cTop) + vec4(top * cTop, cTop);
 }
 
-// The widths arrive already breathing and summing to 1, from settAt.
-vec3 stripe(float x, int base) {
-  // Half a sett is one repeat; the other half is its mirror. Even stripes do not mirror.
-  float pos = mod(x, 2.0);
-  if (uMirror == 0) pos = fract(x);
-  else if (pos > 1.0) pos = 2.0 - pos;
-  float acc = 0.0;
-  int c = 0;
-  for (int k = 0; k < ${MAX_STRIPES}; k++) {
-    if (k >= uStripes) break;
-    acc += uSett[k].x;
-    c = int(uSett[k].y);
-    if (pos <= acc) break;
-  }
-  return c >= ${INKS} ? uGround : ink(base + c);
+// Thread \`t\` of a sett of \`n\` threads a half, mirrored unless the sett is even,
+// dyed as threadsOf dyed it.
+vec3 thread(float t, int n, int base, int layer) {
+  float fn = float(n);
+  float period = uMirror == 1 ? 2.0 * fn : fn;
+  int j = int(mod(t, period));
+  if (j >= n) j = 2 * n - 1 - j;
+  vec4 d = texelFetch(uThreadTex, ivec2(j % ${THREAD_COLS}, layer * ${THREAD_ROWS} + j / ${THREAD_COLS}), 0);
+  return mix(dye(int(d.r * 255.0 + 0.5), base), dye(int(d.g * 255.0 + 0.5), base), d.b);
 }
 
-vec4 tartan(vec2 q, float s, int base) {
-  vec3 warp = stripe(q.x, base);
-  vec3 weft = stripe(q.y, base);
-  float th = uThread / s;
-  vec2 tc = floor(q / th);
-  vec2 tf = fract(q / th) - 0.5;
+vec4 tartan(vec2 q, float s, int base, int layer) {
+  int n = uThreads[layer];
+  vec2 tq = q * float(n);
+  vec2 tc = floor(tq);
+  vec2 tf = fract(tq) - 0.5;
+  vec3 warp = thread(tc.x, n, base, layer);
+  vec3 weft = thread(tc.y, n, base, layer);
   // 2/2 twill: a thread shows for two crossings and hides for two, one step on per row.
   bool warpShows = mod(tc.x + tc.y, 4.0) < 2.0;
   float shade = 0.88 + 0.12 * cos(PI * (warpShows ? tf.x : tf.y));
   vec3 woven = (warpShows ? warp : weft) * shade;
   // Below a couple of device pixels a thread cannot be drawn; the eye mixes warp and weft.
   vec3 mixed = (warp + weft) * 0.5 * 0.94;
-  return vec4(mix(mixed, woven, smoothstep(1.0, 2.5, uThread * uDpr)), 1.0);
+  return vec4(mix(mixed, woven, smoothstep(1.0, 2.5, s / float(n) * uDpr)), 1.0);
 }
 
-// The outline at this moment arrives from shapeAt: an amplitude and a phase per harmonic.
+// The amorphous outline at this moment arrives from shapeAt: an amplitude and a phase per harmonic.
 float outline(float th) {
   float r = 0.0;
   for (int k = 0; k < ${HARMONICS}; k++) r += uShape[k].x * sin(float(k + 1) * th + uShape[k].y);
   return clamp(r, -0.8, 1.0);
 }
 
-float hash(vec2 c) {
-  return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+// The same seeded harmonics, folded \`n\` times round the centre: a rosette.
+float motif(float th, float n) {
+  float r = 0.0;
+  float total = 0.0;
+  for (int k = 0; k < 3; k++) {
+    r += uShape[k].x * sin(float(k + 1) * n * th + uShape[k].y);
+    total += abs(uShape[k].x);
+  }
+  return clamp(r / max(total, 1e-3), -0.8, 1.0);
+}
+
+// A shape's radius at angle th, as a share of its cell's half-width at weight 1.
+// Every geometric form has its points at 1 and goes from a circle at wobble 0
+// to its sharpest at 1.
+float form(float th) {
+  float n = uSides;
+  if (uForm == 0) return 1.0 + uWobble * 0.9 * outline(th);
+  if (uForm == 1) return 1.0;
+  if (uForm == 5) return 1.0 + uWobble * 0.9 * motif(th, n);
+  // One point straight up.
+  float a = mod(th - PI * 0.5 + PI / n, TAU / n) - PI / n;
+  if (uForm == 2) return mix(1.0, cos(PI / n) / cos(a), uWobble);
+  if (uForm == 3) {
+    // Straight edges from a point at radius 1 to a valley; at wobble 0 the
+    // valley sits on the polygon's edge, so the star is the polygon.
+    float inner = mix(cos(PI / n), 0.3, uWobble);
+    vec2 p1 = vec2(1.0, 0.0);
+    vec2 p2 = inner * vec2(cos(PI / n), sin(PI / n));
+    vec2 u = vec2(cos(abs(a)), sin(abs(a)));
+    vec2 dd = p2 - p1;
+    return (p1.x * p2.y - p1.y * p2.x) / (u.x * dd.y - u.y * dd.x);
+  }
+  // Flower: rounded petals, pinched between.
+  float depth = 0.7 * uWobble;
+  return 1.0 - depth + depth * abs(cos(n * a * 0.5));
 }
 
 vec4 blobs(vec2 q, int base) {
   // Brick and hex offset every other row by half a cell; hex also closes the rows up.
   float rh = uLattice == 2 ? 0.8660254 : 1.0;
   float offset = uLattice == 0 ? 0.0 : 0.5;
+  int classes = uLattice == 0 ? 2 : 3;
   float aa = length(fwidth(q));
   float cy0 = floor(q.y / rh);
   float cov = 0.0;
   float best = -1e9;
   vec3 col = vec3(0.0);
-  // The same shape in every cell; a large one reaches into its neighbours and joins them.
+  // A large shape reaches into its neighbours' cells and joins them.
   for (int j = -1; j <= 1; j++) {
     float cy = cy0 + float(j);
     float ox = offset * mod(cy, 2.0);
@@ -409,17 +555,23 @@ vec4 blobs(vec2 q, int base) {
       float cx = cx0 + float(i);
       vec2 d = q - vec2(cx + 0.5 + ox, (cy + 0.5) * rh);
       float r = length(d);
-      float spin = uVary * (hash(vec2(cx, cy)) - 0.5) * TAU;
-      float size = 1.0 + uVary * 0.3 * (hash(vec2(cy, cx) + 7.0) - 0.5);
-      float R = uWeight * 0.5 * size * (1.0 + uWobble * 0.9 * outline(atan(d.y, d.x) + spin));
-      float c = 1.0 - smoothstep(R - aa, R + aa, r);
-      cov = max(cov, c);
-      if (R - r > best) {
-        best = R - r;
-        // Square: a two-ink checker. Brick and hex: three inks, no two neighbours alike.
-        int which = uLattice == 0 ? int(mod(cx + cy, 2.0)) : int(mod(cx - floor(cy / 2.0) - cy, 3.0));
+      vec2 key = vec2(mod(cx, KEY), mod(cy, KEY));
+      // Square: a two-ink checker. Brick and hex: three inks, no two neighbours alike.
+      int which = uLattice == 0 ? int(mod(cx + cy, 2.0)) : int(mod(cx - floor(cy / 2.0) - cy, 3.0));
+      float spin = uVary * (hash(key) - 0.5) * TAU;
+      float size = 1.0 + uVary * 0.3 * (hash(key.yx + 7.0) - 0.5);
+      float th = atan(d.y, d.x) + spin;
+      // Geometric shapes turn as they evolve, neighbours turning opposite ways, as gears do.
+      if (uForm >= 2 && uForm <= 4) th += (which == 1 ? -1.0 : 1.0) * uMorph * uTime * 0.6;
+      float R = voiced(${WEIGHT}, which, classes, key) * 0.5 * size * form(th);
+      float c = (1.0 - smoothstep(R - aa, R + aa, r)) * clamp(voiced(${PRESENCE}, which, classes, key), 0.0, 1.0);
+      // The most present shape wins a pixel; where two are both whole, the one it is deeper inside.
+      float score = c + 0.001 * (R - r);
+      if (score > best) {
+        best = score;
         col = ink(base + which);
       }
+      cov = max(cov, c);
     }
   }
   return vec4(col * cov, cov);
@@ -438,7 +590,7 @@ void main() {
     vec4 o;
     if (mode == 0) o = lines(q, base, uTime);
     else if (mode == 1) o = weave(q, base, uTime);
-    else if (mode == 2) o = tartan(q, s, base);
+    else if (mode == 2) o = tartan(q, s, base, i);
     else o = blobs(q, base);
     float v = i == 0 ? 1.0 : uVeil;
     colour = colour * (1.0 - o.a * v) + o.rgb * v;
@@ -454,6 +606,37 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string): WebG
     throw new Error(`patterns: shader failed to compile\n${gl.getShaderInfoLog(shader)}`)
   }
   return shader
+}
+
+// ---------------------------------------------------------------- oscillators
+
+/** A route's value for the whole scene at oscillator time `t`: its slider, or its oscillator between the slider and `to`. */
+function sceneValue(settings: Settings, by: Source, from: number, to: number, t: number): number {
+  const osc = bankOsc(settings, by, "scene")
+  return osc ? between(from, to, oscValue(osc, 0, t)) : from
+}
+
+/** The values the scene's routes take at oscillator time `t`. */
+export function liveAt(settings: Settings, t: number) {
+  const { angle, shift, hue, weight, presence } = settings
+  return {
+    angle: sceneValue(settings, settings.angleBy, angle, settings.angleTo, t),
+    shift: sceneValue(settings, settings.shiftBy, shift, settings.shiftTo, t),
+    hue: wrapHue(sceneValue(settings, settings.hueBy, hue, settings.hueTo, t)),
+    weight: sceneValue(settings, settings.weightBy, weight, settings.weightTo, t),
+    presence: sceneValue(settings, settings.presenceBy, presence, settings.presenceTo, t),
+  }
+}
+
+/** Each layer's pattern. */
+function modeOf(settings: Settings, layer: number): Mode {
+  return layer === 0 || settings.upper === "same" ? settings.mode : settings.upper
+}
+
+/** Threads in half a sett at layer `layer`: whole threads, as near the thread width asked as the repeat allows. */
+export function threadCount(settings: Settings, layer: number): number {
+  const repeat = settings.scale * settings.ratio ** layer
+  return Math.min(MAX_THREADS, Math.max(1, Math.round(repeat / settings.thread)))
 }
 
 // ---------------------------------------------------------------- scene
@@ -482,10 +665,7 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     "uMode",
     "uScale",
     "uAngle",
-    "uWeight",
     "uCross",
-    "uStripes",
-    "uThread",
     "uWobble",
     "uLayers",
     "uRatio",
@@ -497,18 +677,34 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     "uDrift",
     "uInks",
     "uGround",
-    "uSett",
     "uShape",
     "uLattice",
     "uVary",
     "uUpper",
     "uZigzag",
     "uMirror",
+    "uForm",
+    "uSides",
+    "uThreads",
+    "uThreadTex",
+    "uOscTime",
+    "uVoice",
+    "uScene",
+    "uOsc",
+    "uEnds",
   ] as const
   const at = Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)])) as Record<
     (typeof names)[number],
     WebGLUniformLocation | null
   >
+
+  // Each layer's half sett, one byte each of main ink, second ink and its share, on rows of its own.
+  const threadTex = gl.createTexture()
+  const threadData = new Uint8Array(THREAD_COLS * THREAD_ROWS * 3 * 4)
+  gl.bindTexture(gl.TEXTURE_2D, threadTex)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, THREAD_COLS, THREAD_ROWS * 3, 0, gl.RGBA, gl.UNSIGNED_BYTE, threadData)
 
   let settings = initial
   let width = 0
@@ -516,9 +712,17 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
   let dpr = 1
   /** The evolve clock: seconds of shape-change, at `evolve`'s rate. */
   let time = 0
+  /** The oscillators' clock, in seconds at the speed control's rate. */
+  let oscTime = 0
   /** Degrees the harmony has turned. */
   let turn = 0
-  /** Each layer's drift, in its own repeats, wrapped at `WRAP`. */
+  /**
+   * Each layer's drift, in its own repeats. Not wrapped: no one wrap suits
+   * every pattern — a hex lattice repeats every √3 rows, a triangular mesh's
+   * lines every √3/2 — and the shader keys and phases everything it hashes or
+   * takes the sine of mod a small count, so only the position itself grows.
+   * Float32 holds it to a hundredth of a repeat past an hour at full drift.
+   */
   const drift: [number, number][] = [
     [0, 0],
     [0, 0],
@@ -527,19 +731,22 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
   const settOf = (s: Settings) => sett(s.seed, s.stripes, s.sett, s.harmony === "accent")
   let stripes = settOf(settings)
   let harmonics = shape(settings.seed)
-  let current = palette(settings, turn)
+  let live = liveAt(settings, oscTime)
+  let current = palette({ ...settings, hue: live.hue }, turn)
+  let threads = [0, 0, 0]
 
   const loop = steadyLoop({ clamp: 0.1, step: (dt) => advance(dt * settings.timescale * CLOCK_RATE), draw })
 
   function advance(seconds: number) {
     time += seconds * settings.evolve
+    oscTime += seconds
     turn = (turn + seconds * settings.spin) % 360
     for (let i = 0; i < 3; i++) {
       const repeat = settings.scale * settings.ratio ** i
       const step = (settings.drift * seconds) / repeat
       const d = drift[i]!
-      d[0] = (((d[0] + Math.cos(HEADINGS[i]!) * step) % WRAP) + WRAP) % WRAP
-      d[1] = (((d[1] + Math.sin(HEADINGS[i]!) * step) % WRAP) + WRAP) % WRAP
+      d[0] += Math.cos(HEADINGS[i]!) * step
+      d[1] += Math.sin(HEADINGS[i]!) * step
     }
   }
 
@@ -549,24 +756,67 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     offscreen.height = canvas.height
   }
 
+  /** Dyes each tartan layer's threads for this moment, and uploads them. */
+  function dyeThreads() {
+    const breathing = settAt(stripes, settings.morph, time)
+    threads = [0, 1, 2].map((layer) =>
+      layer < settings.layers && modeOf(settings, layer) === "tartan" ? threadCount(settings, layer) : 0,
+    )
+    if (threads.every((n) => n === 0)) return
+    threads.forEach((n, layer) => {
+      if (n === 0) return
+      const row = layer * THREAD_ROWS * THREAD_COLS * 4
+      threadsOf(breathing, n).forEach((t, j) => {
+        const o = row + j * 4
+        threadData[o] = t.a
+        threadData[o + 1] = t.b
+        threadData[o + 2] = Math.round(t.f * 255)
+      })
+    })
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, threadTex)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, THREAD_COLS, THREAD_ROWS * 3, gl.RGBA, gl.UNSIGNED_BYTE, threadData)
+  }
+
+  /** The two per-element routes' uniforms: presence, then weight. */
+  function elementRoutes() {
+    const of = (by: Source, per: Voice, from: number, to: number, value: number) => {
+      const osc = bankOsc(settings, by, per)
+      return {
+        // One value for the scene when it follows its slider or one copy of its oscillator.
+        voice: !osc || per === "scene" ? 0 : per === "ink" ? 1 : 2,
+        value,
+        osc: osc ? [OSC_SHAPES.indexOf(osc.shape), osc.period, osc.spread] : [0, 1, 0],
+        ends: [from, to],
+      }
+    }
+    return [
+      of(settings.presenceBy, settings.presencePer, settings.presence, settings.presenceTo, live.presence),
+      of(settings.weightBy, settings.weightPer, settings.weight, settings.weightTo, live.weight),
+    ]
+  }
+
   function draw() {
-    current = palette(settings, turn)
+    live = liveAt(settings, oscTime)
+    current = palette({ ...settings, hue: live.hue }, turn)
     gl.viewport(0, 0, offscreen.width, offscreen.height)
     gl.useProgram(program)
     gl.bindVertexArray(vao)
+    dyeThreads()
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, threadTex)
+    gl.uniform1i(at.uThreadTex, 0)
+    gl.uniform1iv(at.uThreads, threads)
     gl.uniform2f(at.uRes, width, height)
     gl.uniform1f(at.uDpr, dpr)
     gl.uniform1i(at.uMode, MODES.indexOf(settings.mode))
     gl.uniform1f(at.uScale, settings.scale)
-    gl.uniform1f(at.uAngle, settings.angle)
-    gl.uniform1f(at.uWeight, settings.weight)
+    gl.uniform1f(at.uAngle, live.angle)
     gl.uniform1i(at.uCross, settings.cross)
-    gl.uniform1i(at.uStripes, Math.min(MAX_STRIPES, stripes.length))
-    gl.uniform1f(at.uThread, settings.thread)
     gl.uniform1f(at.uWobble, settings.wobble)
     gl.uniform1i(at.uLayers, settings.layers)
     gl.uniform1f(at.uRatio, settings.ratio)
-    gl.uniform1f(at.uShift, settings.shift)
+    gl.uniform1f(at.uShift, live.shift)
     gl.uniform1f(at.uTurn, settings.turn)
     gl.uniform1f(at.uVeil, settings.veil)
     gl.uniform1f(at.uMorph, settings.morph)
@@ -574,12 +824,6 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     gl.uniform2fv(at.uDrift, drift.flat())
     gl.uniform3fv(at.uInks, current.inks.flat())
     gl.uniform3fv(at.uGround, current.ground)
-    const settData = new Float32Array(MAX_STRIPES * 2)
-    settAt(stripes, settings.morph, time).forEach((s, k) => {
-      settData[2 * k] = s.width
-      settData[2 * k + 1] = s.ink
-    })
-    gl.uniform2fv(at.uSett, settData)
     gl.uniform2fv(
       at.uShape,
       shapeAt(harmonics, settings.morph, time).flatMap((h) => [h.amp, h.phase]),
@@ -589,6 +833,26 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     gl.uniform1i(at.uUpper, settings.upper === "same" ? -1 : MODES.indexOf(settings.upper))
     gl.uniform1i(at.uZigzag, settings.wave === "zigzag" ? 1 : 0)
     gl.uniform1i(at.uMirror, settings.sett === "even" ? 0 : 1)
+    gl.uniform1i(at.uForm, FORMS.indexOf(settings.form))
+    gl.uniform1f(at.uSides, settings.sides)
+    gl.uniform1f(at.uOscTime, oscTime)
+    const routes = elementRoutes()
+    gl.uniform1iv(
+      at.uVoice,
+      routes.map((r) => r.voice),
+    )
+    gl.uniform1fv(
+      at.uScene,
+      routes.map((r) => r.value),
+    )
+    gl.uniform3fv(
+      at.uOsc,
+      routes.flatMap((r) => r.osc),
+    )
+    gl.uniform2fv(
+      at.uEnds,
+      routes.flatMap((r) => r.ends),
+    )
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
     ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -682,6 +946,7 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     },
     clear() {
       time = 0
+      oscTime = 0
       turn = 0
       for (const d of drift) d.fill(0)
       loop.repaint()
@@ -692,9 +957,11 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
         layers: settings.layers,
         size: { width, height, dpr },
         fps: Math.round(loop.fps()),
-        clock: { evolve: time, turn, drift: drift.map((d) => d.map((v) => Math.round(v * 1000) / 1000)) },
+        clock: { evolve: time, osc: oscTime, turn, drift: drift.map((d) => d.map((v) => Math.round(v * 1000) / 1000)) },
+        live,
         palette: { ground: hex(current.ground), inks: current.inks.map(hex) },
         sett: stripes,
+        threads,
         measured: measure(),
       }
     },
