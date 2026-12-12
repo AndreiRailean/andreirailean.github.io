@@ -333,12 +333,28 @@ heading: _publishing a runner is part of changing a piece_.
 - **Old runners are never deleted.** An untracked one in the store is a publish
   waiting for its commit.
 
-**What is not yours:** everything inside `src/showcase/`. It is owned end to
-end, and `src/showcase/AGENTS.md` asserts that boundary deliberately rather
-than by geography. **Deciding what goes on the wall is Andrei's** — the wall is
-hand-curated and a visitor sees every entry, so it is the third gate. You may
-tell him a piece has scenes worth publishing; you do not add them unasked, and
-you do not edit `wall.ts` on your own authority.
+**A piece that ships goes on the wall, its primary at least.** When Andrei
+asks for a piece's pull request and names no scenes for the wall, publish its
+primary in the same pull request: an entry in `src/showcase/wall.ts` pinning
+the runner the build names, leading the wall under the rule at the top of that
+file. Patterns shipped without one on 2026-12-12, and he set the default the
+next day: "if nothing is specified, we at least push the primary preset there".
+Anything past the primary is his to name, or to hand to you.
+
+**The wall is a motion-graphics showcase, so what goes on it moves.** When he
+asks you to choose the scenes, measure how much each preset moves before
+picking, and take the ones that move most. A scene that is good and holds
+still does not belong there: "burba, plaid and other fabric patterns are
+static and don't make sense for a motion graphics showcase". Two kinds of
+motion are not the same. A whole picture sliding past changes a lot of pixels,
+and it still reads as a still picture being panned. So measure the change with
+the drift stopped as well as the change as shown.
+
+**What is not yours:** everything else inside `src/showcase/`. It is owned end
+to end, and `src/showcase/AGENTS.md` asserts that boundary deliberately rather
+than by geography. Entries are the one edit there that is yours, under the two
+rules above. **Which scenes go on the wall is otherwise Andrei's.** The wall is
+hand-curated, and a visitor sees every entry, so it is the third gate.
 
 **If you need something from the showcase side, ask rather than reach.** Its
 doc records that this is how #168 got fixed properly instead of worked around.
