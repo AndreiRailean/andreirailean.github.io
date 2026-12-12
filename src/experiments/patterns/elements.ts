@@ -153,6 +153,77 @@ export function shown(look: Look, cls: number, classes: number, cx: number, cy: 
   return [p + (1 - p) * sh, (rel + (1 - rel) * sh) * full]
 }
 
+// ---------------------------------------------------------------- strands
+//
+// Lines and ribbons are drawn per pixel, but which line a pixel is on is all
+// the shader needs to know: every line follows the same oscillators, so each
+// frame has one answer to how present and how wide each one is. A fragment
+// shader working that out again for every pixel, up to eight times over for a
+// stepped line, drew wavy at 1.7 fps in a software renderer at 1280x900. The
+// answers are worked out here once a frame, and the shader looks them up.
+
+/** Lines or ribbons one family's table holds. Past this, at under two css px a line, the last one's values repeat. */
+export const MOST_STRANDS = 2048
+
+/** How a family's strands swell as the pattern evolves: depth and rate of the swell, its phase, and the widths it stays between. */
+export type Swell = { depth: number; rate: number; phase: number; least: number; most: number }
+
+/** A family of strands: the direction it counts across, how far a strand's index can stray from its line's, and how it swells. */
+export type Family = { across: [number, number]; slack: number; swell: Swell }
+
+/** A swell's per-strand phase comes round every 12 strands, 5/12 of a turn apart. */
+const SWELL_STEP = (TAU * 5) / 12
+
+/**
+ * The whole indices a family takes across the screen: every `floor(dot(q,
+ * across) + δ)` with |δ| ≤ slack, for q anywhere on screen. The shader clamps
+ * to it, so a span that falls short draws the edge strand where another
+ * belonged.
+ */
+export function strandSpan(view: View, family: Family): { lo: number; count: number } {
+  const [ox, oy] = view.origin
+  const c = Math.cos(-view.angle)
+  const s = Math.sin(-view.angle)
+  let min = Infinity
+  let max = -Infinity
+  for (const [px, py] of [
+    [-view.width / 2, -view.height / 2],
+    [view.width / 2, -view.height / 2],
+    [-view.width / 2, view.height / 2],
+    [view.width / 2, view.height / 2],
+  ] as const) {
+    const qx = (c * px - s * py) / view.scale + ox
+    const qy = (s * px + c * py) / view.scale + oy
+    const d = qx * family.across[0] + qy * family.across[1]
+    min = Math.min(min, d)
+    max = Math.max(max, d)
+  }
+  const lo = Math.floor(min - family.slack)
+  return { lo, count: Math.min(MOST_STRANDS, Math.floor(max + family.slack) - lo + 1) }
+}
+
+/**
+ * Each strand of a family on screen, as presence then width, two floats a
+ * strand from `lo`. A strand's ink class is its parity, so alternate lines
+ * take turns as the inks of a lattice do; `family` keys its copies apart
+ * from another family's.
+ */
+export function strands(look: Look, view: View, family: number, of: Family, into: Float32Array) {
+  const span = strandSpan(view, of)
+  const perStrand = look.presence.voice === 2 || look.weight.voice === 2
+  const byInk = perStrand ? [] : [shown(look, 0, 2, 0, 0), shown(look, 1, 2, 0, 0)]
+  const { depth, rate, phase, least, most } = of.swell
+  for (let j = 0; j < span.count; j++) {
+    const idx = span.lo + j
+    const parity = mod(idx, 2)
+    const [p, w] = perStrand ? shown(look, parity, 2, idx, family) : byInk[parity]!
+    const swell = 1 + look.morph * depth * Math.sin(look.time * TAU * rate + mod(idx, 12) * SWELL_STEP + phase)
+    into[j * 2] = p
+    into[j * 2 + 1] = Math.min(most, Math.max(least, w * swell))
+  }
+  return span
+}
+
 type Node = { x: number; y: number; ink: number; p: number; hw: number }
 
 /**

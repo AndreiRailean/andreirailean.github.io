@@ -14,7 +14,17 @@ build could not answer. This file holds the traps.
 - **Lines, ribbons and tartan are drawn per pixel; shapes are drawn from a
   list.** A stripe or a sett has no separate elements to line up, so a layer
   of one is a full-screen triangle whose shader works the pattern out at each
-  pixel. A layer of shapes is laid out on the CPU first (`layOut` in
+  pixel. **But not each strand's presence and width**: every line follows the
+  same oscillators, so `strands()` in `elements.ts` works each one out once a
+  frame into a table (`uStrands`, a row per family), and the shader looks up
+  the strand a pixel is on. Worked out per pixel, up to eight times over for a
+  stepped line, wavy drew at 1.7 fps in a software renderer at 1280x900, and
+  the browser suite's reel tests, which open whichever piece is first on the
+  index, timed out on it; with the table it draws at 13. **And the shader is
+  compiled once per mode** (`fragment(mode, stepped)`, built on first use):
+  a software renderer runs every branch for every pixel, so one shader for
+  all three modes drew kilt at 4.8 fps against 23.4 for tartan alone. A
+  layer of shapes is laid out on the CPU first (`layOut` in
   `elements.ts`): every shape on screen, with its centre, radius, turn,
   presence and ink, and every link between two neighbours, taken from the same
   entries. Each shape is then drawn as its own patch and each link as its own
@@ -81,16 +91,14 @@ ONE_MINUS_SRC_ALPHA`) as each layer is drawn. A mode that returned
 - **The oscillators are the section's** (`oscillator.ts`, `kit/oscillators.ts`,
   `docs/adr/20261206-the-oscillator-is-a-base-element.md`). Five routes:
   angle, offset and hue are one value for the scene, computed on the CPU by
-  `liveAt`; presence and weight can run per element. For shapes `voiced()` in
-  `elements.ts` picks a value per shape on the CPU; for lines and ribbons the
-  pattern shader has its own copy of the oscillator shapes (`oscWave`) and of
-  `voiced()` and `shown()`. **The two copies of `shown()` must say the same**:
-  change the hold in one and change it in the other. Per ink (`ink`, shown as "alternate") puts each ink class a fixed
+  `liveAt`; presence and weight can run per element. `voiced()` and `shown()`
+  in `elements.ts` pick a value per shape, per line or per ribbon, on the CPU,
+  and nothing else does: the pattern shader's own copy went when lines moved
+  to the strand table. Per ink (`ink`, shown as "alternate") puts each ink class a fixed
   step round the cycle — half on a checker and on lines, a third on brick and
-  hex — which is the yo-yo. GLSL's `random` uses its own hash, so lines wander
-  differently from shapes, which no one compares.
-- **`hold` keeps the pattern from going blank** (`shown()`, in `elements.ts`
-  and in the pattern shader).
+  hex — which is the yo-yo. A strand per element is keyed by its index and
+  its family, so the same line of two crossed families runs its own copy.
+- **`hold` keeps the pattern from going blank** (`shown()`, in `elements.ts`).
   Two routes on different periods drift in and out of step, and where one ink
   class has faded just as the other has shrunk nothing is left — wavy went
   blank three times a minute and read as fading out and restarting. When the

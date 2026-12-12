@@ -21,14 +21,18 @@ import { wrapHue } from "@/experiments/simulation/colour"
 import { context2d, fitCanvas } from "@/experiments/simulation/canvas"
 import { steadyLoop } from "@/experiments/simulation/loop"
 import { hashSeed, makeRng } from "@/experiments/random"
-import { bankOsc, between, OSC_SHAPES, oscValue } from "@/experiments/oscillator"
+import { bankOsc, between, oscValue } from "@/experiments/oscillator"
 import {
   layOut,
   LINK_FLOATS,
+  MOST_STRANDS,
   SHAPE_FLOATS,
+  strands,
   type ElementRoute,
   type Elements,
+  type Family,
   type Look,
+  type View,
 } from "@/experiments/patterns/elements"
 import {
   CLOCK_RATE,
@@ -388,17 +392,20 @@ const THREAD_ROWS = 4
 /** Most threads in half a sett: the largest repeat over the finest thread, with a little room. */
 const MAX_THREADS = THREAD_COLS * THREAD_ROWS
 
-/** Routes the shader runs per element: presence, then weight. */
-const PRESENCE = 0
-const WEIGHT = 1
-
-const FRAGMENT = `#version 300 es
+/**
+ * One layer of lines, ribbons or tartan. Compiled once for each mode, and for
+ * stepped lines apart from smooth ones, rather than branching on a uniform: a
+ * software renderer runs every branch for every pixel, and kilt drew at 4.8
+ * fps in one shader against 23.4 in one holding tartan alone.
+ */
+const fragment = (mode: number, stepped: boolean) => `#version 300 es
+#define MODE ${mode}
+#define STEPPED ${stepped ? 1 : 0}
 precision highp float;
 precision highp int;
 
 uniform vec2 uRes;
 uniform float uDpr;
-uniform int uMode;
 uniform float uScale;
 uniform float uAngle;
 uniform int uCross;
@@ -413,34 +420,21 @@ uniform float uTime;
 uniform vec2 uDrift[3];
 uniform vec3 uInks[${INKS}];
 uniform vec3 uGround;
-uniform int uUpper;
 uniform int uWave;
 uniform int uMirror;
 uniform int uThreads[3];
 uniform highp sampler2D uThreadTex;
-uniform float uOscTime;
-// Per element route — 0 presence, 1 weight: its voice (0 one value for the
-// scene, 1 one copy per ink, 2 one per element), that value, the oscillator
-// (shape, period, spread) and the two ends it swings between.
-uniform int uVoice[2];
-uniform float uScene[2];
-uniform vec3 uOsc[2];
-uniform vec2 uEnds[2];
-// The weight a whole element has: the larger end of weight's swing, or the slider.
-uniform float uWeightFull;
-// The least of the pattern that stays: the most visible set of elements is never let below this.
-uniform float uHold;
+// Each strand's presence and width this frame, from elements.ts's strands():
+// a row per family, a layer's three families together, and per family the
+// index of the row's first strand and how many it holds.
+uniform highp sampler2D uStrands;
+uniform float uLo[3];
+uniform int uCount[3];
 
 out vec4 outColor;
 
 const float TAU = 6.28318530718;
 const float PI = 3.14159265359;
-// A per-repeat phase that comes round every 12 repeats. Indices are taken mod
-// 12 before they are multiplied, because the drift is not wrapped and sin()
-// of a large angle loses its precision.
-const float STEP = TAU * 5.0 / 12.0;
-// Cells are keyed for hashing mod this, which keeps the hash's argument small.
-const float KEY = 48.0;
 
 vec3 ink(int i) { return uInks[i % ${INKS}]; }
 vec3 dye(int c, int base) { return c >= ${INKS} ? uGround : ink(base + c); }
@@ -451,89 +445,10 @@ vec2 rot(vec2 p, float a) {
   return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
 }
 
-float hash(vec2 c) {
-  return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-// The kit's oscillator shapes — oscillator.ts's waveAt — in order: sine,
-// triangle, saw, square, random. Random eases between values drawn per cycle.
-float oscWave(float shape, float x, float key) {
-  float f = fract(x);
-  if (shape < 0.5) return 0.5 - 0.5 * cos(TAU * f);
-  if (shape < 1.5) return f < 0.5 ? 2.0 * f : 2.0 - 2.0 * f;
-  if (shape < 2.5) return f;
-  if (shape < 3.5) return f < 0.5 ? 0.0 : 1.0;
-  float i = mod(floor(x), 4096.0);
-  float e = f * f * (3.0 - 2.0 * f);
-  return mix(hash(vec2(key, i)), hash(vec2(key, i + 1.0)), e);
-}
-
-// A route's value for one element: its ink class out of \`classes\`, and its key.
-float voiced(int r, int cls, int classes, vec2 key) {
-  int v = uVoice[r];
-  if (v == 0) return uScene[r];
-  vec3 o = uOsc[r];
-  float phase;
-  float stray;
-  float k;
-  if (v == 1) {
-    // Per ink: each class a fixed step round the cycle from the next, so they take turns.
-    phase = float(cls) / float(classes);
-    k = float(cls) + 1.0;
-    stray = 2.0 * hash(vec2(k, 17.0)) - 1.0;
-  } else {
-    phase = hash(key + 31.0);
-    stray = 2.0 * hash(key + 57.0) - 1.0;
-    k = floor(hash(key + 91.0) * 997.0);
-  }
-  float period = max(0.05, o.y * (1.0 + min(0.95, o.z) * stray));
-  return mix(uEnds[r].x, uEnds[r].y, oscWave(o.x, uOscTime / period + phase, k));
-}
-
-// An element's presence and weight, lifted so the pattern never goes blank.
-// Two routes on different periods drift in and out of step, and where one set
-// has faded just as the other has shrunk, nothing is left: the scene seemed to
-// fade out and restart. So when the most visible ink class — presence times
-// weight as a share of a whole element — falls below uHold, the shortfall is
-// added back, shared among the classes by a softmax of their visibility: the
-// clear leader takes nearly all of it, two tied classes half each. Nothing in
-// it divides by the visibility, which is what made an earlier version, which
-// scaled every class by uHold over the leader's, flash as both neared nothing.
-// Not for each-element copies, whose own phases never all agree.
-// How sharply the shortfall goes to the leader: steeper holds the leader nearer uHold.
-const float SHARE = 4.0;
-vec2 shown(int cls, int classes, vec2 key) {
-  float p = clamp(voiced(${PRESENCE}, cls, classes, key), 0.0, 1.0);
-  float w = voiced(${WEIGHT}, cls, classes, key);
-  if (uHold <= 0.0 || uVoice[0] == 2 || uVoice[1] == 2) return vec2(p, w);
-  float full = max(uWeightFull, 1e-4);
-  float vis[3];
-  float m = 0.0;
-  for (int k = 0; k < 3; k++) {
-    vis[k] = 0.0;
-    if (k >= classes) continue;
-    float pk = clamp(voiced(${PRESENCE}, k, classes, key), 0.0, 1.0);
-    float wk = clamp(voiced(${WEIGHT}, k, classes, key) / full, 0.0, 1.0);
-    vis[k] = pk * wk;
-    m = max(m, vis[k]);
-  }
-  if (m >= uHold) return vec2(p, w);
-  float den = 0.0;
-  for (int k = 0; k < 3; k++) {
-    if (k < classes) den += exp(SHARE * (vis[k] - m));
-  }
-  float rel = clamp(w / full, 0.0, 1.0);
-  float target = p * rel + (uHold - m) * exp(SHARE * (p * rel - m)) / den;
-  // Presence and weight each move the same share s of the way to whole, s
-  // chosen so their product is exactly the target. Raising either one to the
-  // target's square root instead overshot a set that was whole in one and gone
-  // in the other, and one frame in thirty changed 4.9% of the ink.
-  float qa = (1.0 - p) * (1.0 - rel);
-  float qb = p * (1.0 - rel) + rel * (1.0 - p);
-  float qc = p * rel - target;
-  float sh = qa > 1e-5 ? (-qb + sqrt(max(0.0, qb * qb - 4.0 * qa * qc))) / (2.0 * qa) : -qc / max(qb, 1e-5);
-  sh = clamp(sh, 0.0, 1.0);
-  return vec2(p + (1.0 - p) * sh, (rel + (1.0 - rel) * sh) * full);
+// A strand of family k this frame: its presence and width.
+vec2 strand(int k, float idx) {
+  int j = clamp(int(idx - uLo[k]), 0, uCount[k] - 1);
+  return texelFetch(uStrands, ivec2(j, uLayer * 3 + k), 0).rg;
 }
 
 // Each mode returns premultiplied colour and coverage.
@@ -563,14 +478,6 @@ float stepped(vec2 p, float c, float h) {
   return min(d, square(p, vec2(2.0, c - h), vec2(2.0, c + h)));
 }
 
-// One line of a family: its ink class, presence and width at this moment.
-vec3 lineAt(float idx, int k, float t) {
-  int parity = int(mod(idx, 2.0));
-  vec2 pw = shown(parity, 2, vec2(mod(idx, KEY), float(k)));
-  float w = clamp(pw.y * (1.0 + uMorph * 0.9 * sin(t * TAU * 0.2 + mod(idx, 12.0) * STEP + float(k) * 2.1)), 0.0, 0.98);
-  return vec3(float(parity), pw.x, w);
-}
-
 // The stepped family: the nearest of the three lines that can reach this point.
 vec4 steps(vec2 q, vec2 n, vec2 tg, int k, int base, float t) {
   float h = uWobble * 0.35;
@@ -582,12 +489,12 @@ vec4 steps(vec2 q, vec2 n, vec2 tg, int k, int base, float t) {
   int cls = 0;
   for (int m = -1; m <= 1; m++) {
     float idx = floor(v) + float(m);
-    vec3 line = lineAt(idx, k, t);
+    vec2 line = strand(k, idx);
     float d = stepped(p, idx + 0.5, h);
-    float c = (1.0 - smoothstep(line.z * 0.5 - aa, line.z * 0.5 + aa, d)) * line.y * clamp(line.z * 0.5 / aa, 0.0, 1.0);
+    float c = (1.0 - smoothstep(line.y * 0.5 - aa, line.y * 0.5 + aa, d)) * line.x * clamp(line.y * 0.5 / aa, 0.0, 1.0);
     if (c > best) {
       best = c;
-      cls = int(line.x);
+      cls = int(mod(idx, 2.0));
     }
   }
   return vec4(ink(base + 2 * k + cls) * best, best);
@@ -600,25 +507,23 @@ vec4 lines(vec2 q, int base, float t) {
     float a = float(k) * PI / float(uCross);
     vec2 n = vec2(cos(a), sin(a));
     vec2 tg = vec2(-n.y, n.x);
-    if (uWave == 2) {
-      vec4 st = steps(q, n, tg, k, base, t);
-      o = o * (1.0 - st.a) + st;
-      continue;
-    }
+#if STEPPED
+    vec4 st = steps(q, n, tg, k, base, t);
+    o = o * (1.0 - st.a) + st;
+#else
     float along = mod(dot(q, tg), 2.0);
     float s = dot(q, n) + uWobble * 0.35 * wave(along * PI + float(k) * 1.7 + uMorph * t * TAU * 0.25);
     float idx = floor(s);
     int parity = int(mod(idx, 2.0));
-    vec2 key = vec2(mod(idx, KEY), float(k));
-    vec2 pw = shown(parity, 2, key);
-    float w0 = pw.y;
-    float w = clamp(w0 * (1.0 + uMorph * 0.9 * sin(t * TAU * 0.2 + mod(idx, 12.0) * STEP + float(k) * 2.1)), 0.0, 0.98);
+    vec2 pw = strand(k, idx);
+    float w = pw.y;
     float d = abs(fract(s) - 0.5);
     float aa = fwidth(s);
     // As for shapes: a line thinned to nothing takes its last hairline with it.
     float c = (1.0 - smoothstep(w * 0.5 - aa, w * 0.5 + aa, d)) * pw.x * clamp(w * 0.5 / aa, 0.0, 1.0);
     vec3 col = ink(base + 2 * k + parity);
     o = o * (1.0 - c) + vec4(col * c, c);
+#endif
   }
   return o;
 }
@@ -628,12 +533,10 @@ vec4 weave(vec2 q, int base, float t) {
   vec2 f = fract(q) - 0.5;
   int px = int(mod(cell.x, 2.0));
   int py = int(mod(cell.y, 2.0));
-  vec2 kx = vec2(mod(cell.x, KEY), 0.0);
-  vec2 ky = vec2(mod(cell.y, KEY), 1.0);
-  vec2 pwx = shown(px, 2, kx);
-  vec2 pwy = shown(py, 2, ky);
-  float wx = clamp(pwx.y * (1.0 + uMorph * 0.6 * sin(t * TAU * 0.15 + mod(cell.x, 12.0) * STEP)), 0.02, 1.0);
-  float wy = clamp(pwy.y * (1.0 + uMorph * 0.6 * sin(t * TAU * 0.15 + mod(cell.y, 12.0) * STEP + 1.3)), 0.02, 1.0);
+  vec2 pwx = strand(0, cell.x);
+  vec2 pwy = strand(1, cell.y);
+  float wx = pwx.y;
+  float wy = pwy.y;
   vec2 aa = fwidth(q);
   float cWarp = (1.0 - smoothstep(wx * 0.5 - aa.x, wx * 0.5 + aa.x, abs(f.x))) * pwx.x;
   float cWeft = (1.0 - smoothstep(wy * 0.5 - aa.y, wy * 0.5 + aa.y, abs(f.y))) * pwy.x;
@@ -691,11 +594,13 @@ void main() {
   float s = uScale * pow(uRatio, fi);
   vec2 q = rot(p, -radians(uAngle + uTurn * fi)) / s + uDrift[i] + vec2(uShift * fi);
   int base = 2 * i;
-  int mode = i == 0 || uUpper < 0 ? uMode : uUpper;
-  vec4 o;
-  if (mode == 0) o = lines(q, base, uTime);
-  else if (mode == 1) o = weave(q, base, uTime);
-  else o = tartan(q, s, base, i);
+#if MODE == 0
+  vec4 o = lines(q, base, uTime);
+#elif MODE == 1
+  vec4 o = weave(q, base, uTime);
+#else
+  vec4 o = tartan(q, s, base, i);
+#endif
   outColor = o * (i == 0 ? 1.0 : uVeil);
 }`
 
@@ -955,10 +860,9 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     return { program, at }
   }
 
-  const { program, at } = build(VERTEX, FRAGMENT, [
+  const PATTERN = [
     "uRes",
     "uDpr",
-    "uMode",
     "uScale",
     "uAngle",
     "uCross",
@@ -973,19 +877,26 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     "uDrift",
     "uInks",
     "uGround",
-    "uUpper",
     "uWave",
     "uMirror",
     "uThreads",
     "uThreadTex",
-    "uOscTime",
-    "uVoice",
-    "uScene",
-    "uOsc",
-    "uEnds",
-    "uWeightFull",
-    "uHold",
-  ] as const)
+    "uStrands",
+    "uLo",
+    "uCount",
+  ] as const
+  type Pattern = ReturnType<typeof build<(typeof PATTERN)[number]>>
+  /** The pattern programs, compiled as a layer first asks for one. */
+  const patterns = new Map<string, Pattern>()
+  function patternFor(mode: Mode, stepped: boolean): Pattern {
+    const key = `${mode} ${stepped}`
+    let found = patterns.get(key)
+    if (!found) {
+      found = build(VERTEX, fragment(MODES.indexOf(mode), mode === "lines" && stepped), PATTERN)
+      patterns.set(key, found)
+    }
+    return found
+  }
   const ELEMENT = ["uRes", "uScale", "uAngle", "uPad", "uInks", "uBase"] as const
   const shapeProgram = build(SHAPE_VERTEX, SHAPE_FRAGMENT, [
     ...ELEMENT,
@@ -1059,6 +970,16 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, THREAD_COLS, THREAD_ROWS * 3, 0, gl.RGBA, gl.UNSIGNED_BYTE, threadData)
+
+  // Each strand's presence and width, a row per family of each layer, on unit 3.
+  const strandTex = gl.createTexture()
+  const strandData = new Float32Array(MOST_STRANDS * 2)
+  gl.activeTexture(gl.TEXTURE3)
+  gl.bindTexture(gl.TEXTURE_2D, strandTex)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, MOST_STRANDS, 9, 0, gl.RG, gl.FLOAT, null)
+  gl.activeTexture(gl.TEXTURE0)
 
   let settings = initial
   let width = 0
@@ -1153,6 +1074,28 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     ]
   }
 
+  /** A lines or ribbons layer's families of strands, as its shader counts them. */
+  function familiesOf(mode: Mode): Family[] {
+    if (mode === "weave") {
+      return [0, 1.3].map((phase, k) => ({
+        across: k === 0 ? [1, 0] : [0, 1],
+        slack: 0,
+        swell: { depth: 0.6, rate: 0.15, phase, least: 0.02, most: 1 },
+      }))
+    }
+    // A smooth or zigzag line strays its wobble's height across itself; a
+    // stepped one looks at the lines either side of its own.
+    const slack = settings.wave === "steps" ? 1 : settings.wobble * 0.35
+    return Array.from({ length: settings.cross }, (_, k) => {
+      const a = (k * Math.PI) / settings.cross
+      return {
+        across: [Math.cos(a), Math.sin(a)],
+        slack,
+        swell: { depth: 0.9, rate: 0.2, phase: k * 2.1, least: 0, most: 0.98 },
+      }
+    })
+  }
+
   function draw() {
     live = liveAt(settings, oscTime)
     current = palette({ ...settings, hue: live.hue }, turn)
@@ -1165,50 +1108,35 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     gl.clearColor(current.ground[0], current.ground[1], current.ground[2], 1)
     gl.clear(gl.COLOR_BUFFER_BIT)
 
-    gl.useProgram(program)
     dyeThreads()
-    gl.activeTexture(gl.TEXTURE0)
-    gl.bindTexture(gl.TEXTURE_2D, threadTex)
-    gl.uniform1i(at.uThreadTex, 0)
-    gl.uniform1iv(at.uThreads, threads)
-    gl.uniform2f(at.uRes, width, height)
-    gl.uniform1f(at.uDpr, dpr)
-    gl.uniform1i(at.uMode, MODES.indexOf(settings.mode))
-    gl.uniform1f(at.uScale, settings.scale)
-    gl.uniform1f(at.uAngle, live.angle)
-    gl.uniform1i(at.uCross, settings.cross)
-    gl.uniform1f(at.uWobble, settings.wobble)
-    gl.uniform1f(at.uRatio, settings.ratio)
-    gl.uniform1f(at.uShift, live.shift)
-    gl.uniform1f(at.uTurn, settings.turn)
-    gl.uniform1f(at.uVeil, settings.veil)
-    gl.uniform1f(at.uMorph, settings.morph)
-    gl.uniform1f(at.uTime, time)
-    gl.uniform2fv(at.uDrift, drift.flat())
-    gl.uniform3fv(at.uInks, current.inks.flat())
-    gl.uniform3fv(at.uGround, current.ground)
-    gl.uniform1i(at.uUpper, settings.upper === "same" ? -1 : MODES.indexOf(settings.upper))
-    gl.uniform1i(at.uWave, WAVES.indexOf(settings.wave))
-    gl.uniform1i(at.uMirror, settings.sett === "even" ? 0 : 1)
-    gl.uniform1f(at.uOscTime, oscTime)
-    gl.uniform1iv(
-      at.uVoice,
-      routes.map((r) => r.voice),
-    )
-    gl.uniform1fv(
-      at.uScene,
-      routes.map((r) => r.value),
-    )
-    gl.uniform3fv(
-      at.uOsc,
-      routes.flatMap((r) => (r.osc ? [OSC_SHAPES.indexOf(r.osc.shape), r.osc.period, r.osc.spread] : [0, 1, 0])),
-    )
-    gl.uniform2fv(
-      at.uEnds,
-      routes.flatMap((r) => r.ends),
-    )
-    gl.uniform1f(at.uWeightFull, full)
-    gl.uniform1f(at.uHold, settings.hold)
+    // A pattern program's uniforms, set the first time a frame uses it.
+    const primed = new Set<Pattern>()
+    const prime = (pattern: Pattern) => {
+      gl.useProgram(pattern.program)
+      if (primed.has(pattern)) return
+      primed.add(pattern)
+      const { at } = pattern
+      gl.uniform1i(at.uThreadTex, 0)
+      gl.uniform1i(at.uStrands, 3)
+      gl.uniform1iv(at.uThreads, threads)
+      gl.uniform2f(at.uRes, width, height)
+      gl.uniform1f(at.uDpr, dpr)
+      gl.uniform1f(at.uScale, settings.scale)
+      gl.uniform1f(at.uAngle, live.angle)
+      gl.uniform1i(at.uCross, settings.cross)
+      gl.uniform1f(at.uWobble, settings.wobble)
+      gl.uniform1f(at.uRatio, settings.ratio)
+      gl.uniform1f(at.uShift, live.shift)
+      gl.uniform1f(at.uTurn, settings.turn)
+      gl.uniform1f(at.uVeil, settings.veil)
+      gl.uniform1f(at.uMorph, settings.morph)
+      gl.uniform1f(at.uTime, time)
+      gl.uniform2fv(at.uDrift, drift.flat())
+      gl.uniform3fv(at.uInks, current.inks.flat())
+      gl.uniform3fv(at.uGround, current.ground)
+      gl.uniform1i(at.uWave, WAVES.indexOf(settings.wave))
+      gl.uniform1i(at.uMirror, settings.sett === "even" ? 0 : 1)
+    }
 
     const look: Look = {
       lattice: settings.lattice,
@@ -1230,27 +1158,43 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
       const veil = i === 0 ? 1 : settings.veil
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-      if (modeOf(settings, i) !== "blobs") {
-        gl.useProgram(program)
-        gl.uniform1i(at.uLayer, i)
+      const mode = modeOf(settings, i)
+      const scale = settings.scale * settings.ratio ** i
+      const d = drift[i]!
+      const view: View = {
+        width,
+        height,
+        scale,
+        angle: ((live.angle + settings.turn * i) * Math.PI) / 180,
+        origin: [d[0] + live.shift * i, d[1] + live.shift * i],
+      }
+      if (mode !== "blobs") {
+        const pattern = patternFor(mode, settings.wave === "steps")
+        prime(pattern)
+        if (mode !== "tartan") {
+          const spans = familiesOf(mode).map((family, k) => {
+            const span = strands(look, view, k, family, strandData)
+            gl.activeTexture(gl.TEXTURE3)
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, i * 3 + k, span.count, 1, gl.RG, gl.FLOAT, strandData)
+            return span
+          })
+          gl.uniform1fv(
+            pattern.at.uLo,
+            [0, 1, 2].map((k) => spans[k]?.lo ?? 0),
+          )
+          gl.uniform1iv(
+            pattern.at.uCount,
+            [0, 1, 2].map((k) => spans[k]?.count ?? 1),
+          )
+          gl.activeTexture(gl.TEXTURE0)
+        }
+        gl.uniform1i(pattern.at.uLayer, i)
         gl.bindVertexArray(vao)
         gl.drawArrays(gl.TRIANGLES, 0, 3)
         laid[i] = undefined
         continue
       }
-      const scale = settings.scale * settings.ratio ** i
-      const d = drift[i]!
-      const elements = layOut(
-        look,
-        {
-          width,
-          height,
-          scale,
-          angle: ((live.angle + settings.turn * i) * Math.PI) / 180,
-          origin: [d[0] + live.shift * i, d[1] + live.shift * i],
-        },
-        laid[i],
-      )
+      const elements = layOut(look, view, laid[i])
       laid[i] = elements
       drawShapes(elements, i, scale, outline, look.reach)
       gl.bindFramebuffer(gl.FRAMEBUFFER, null)

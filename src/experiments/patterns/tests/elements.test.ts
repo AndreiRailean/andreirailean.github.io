@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest"
 import {
   layOut,
   LINK_FLOATS,
+  MOST_STRANDS,
   SHAPE_FLOATS,
   shown,
+  strands,
+  strandSpan,
   voiced,
   type ElementRoute,
   type Elements,
+  type Family,
   type Look,
   type View,
 } from "@/experiments/patterns/elements"
@@ -189,5 +193,87 @@ describe("patterns' shapes and links", () => {
       })
       expect(vis[0]! + vis[1]!).toBeGreaterThanOrEqual(hold - 1e-9)
     }
+  })
+})
+
+/**
+ * Lines and ribbons: each strand's presence and width worked out once a frame,
+ * which the shader looks up by the strand a pixel is on. A pixel whose strand
+ * falls outside the table is drawn with the edge strand's values instead.
+ */
+describe("patterns' strands", () => {
+  const swell = { depth: 0.9, rate: 0.2, phase: 0, least: 0, most: 0.98 }
+  const family = (across: [number, number], slack: number): Family => ({ across, slack, swell })
+
+  it("holds every strand a pixel can be on, however the layer is turned or has drifted", () => {
+    for (const v of [view(), view({ angle: 2.1, origin: [123.4, -56.7] }), view({ scale: 9, angle: -0.8 })]) {
+      for (const f of [
+        family([1, 0], 0),
+        family([0, 1], 0),
+        family([Math.cos(1), Math.sin(1)], 0.35),
+        family([0.6, 0.8], 1),
+      ]) {
+        const { lo, count } = strandSpan(v, f)
+        const c = Math.cos(-v.angle)
+        const s = Math.sin(-v.angle)
+        let least = Infinity
+        let most = -Infinity
+        for (let x = -v.width / 2; x <= v.width / 2; x += v.width / 40) {
+          for (let y = -v.height / 2; y <= v.height / 2; y += v.height / 40) {
+            const qx = (c * x - s * y) / v.scale + v.origin[0]
+            const qy = (s * x + c * y) / v.scale + v.origin[1]
+            const d = qx * f.across[0] + qy * f.across[1]
+            for (const stray of [-f.slack, 0, f.slack]) {
+              least = Math.min(least, Math.floor(d + stray))
+              most = Math.max(most, Math.floor(d + stray))
+            }
+          }
+        }
+        expect(least).toBeGreaterThanOrEqual(lo)
+        expect(most).toBeLessThan(lo + count)
+        // And no wider than the screen needs: the grid's corners are the screen's.
+        expect(count).toBeLessThanOrEqual(most - least + 1)
+      }
+    }
+  })
+
+  it("stops at its table's width for a layer finer than a strand can be drawn", () => {
+    expect(strandSpan(view({ scale: 0.1 }), family([1, 0], 0)).count).toBe(MOST_STRANDS)
+  })
+
+  it("gives each strand its ink's presence and width, alternate strands the other ink", () => {
+    const l = look({ presence: perInk(0, 1), weight: perInk(0.2, 0.8), full: 0.8 })
+    const into = new Float32Array(MOST_STRANDS * 2)
+    const { lo, count } = strands(l, view(), 0, family([1, 0], 0), into)
+    expect(count).toBeGreaterThan(4)
+    for (let j = 0; j < count; j++) {
+      const [p, w] = shown(l, (((lo + j) % 2) + 2) % 2, 2, 0, 0)
+      expect(into[j * 2]).toBeCloseTo(p, 6)
+      expect(into[j * 2 + 1]).toBeCloseTo(Math.min(0.98, w), 6)
+    }
+    expect(into[0]).not.toBeCloseTo(into[2]!, 3)
+  })
+
+  it("swells each strand on its own phase, coming round every twelve, inside its least and most", () => {
+    const l = look({ morph: 1, time: 0.7, weight: still(0.9), full: 0.9 })
+    const into = new Float32Array(MOST_STRANDS * 2)
+    const { count } = strands(l, view({ scale: 10 }), 0, family([1, 0], 0), into)
+    const widths = Array.from({ length: count }, (_, j) => into[j * 2 + 1]!)
+    expect(new Set(widths.slice(0, 12).map((w) => w.toFixed(4))).size).toBeGreaterThan(6)
+    for (let j = 0; j + 12 < count; j++) expect(widths[j + 12]).toBeCloseTo(widths[j]!, 5)
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(0)
+    expect(Math.max(...widths)).toBeLessThanOrEqual(Math.fround(0.98))
+  })
+
+  it("gives each strand its own copy when a route runs per strand, apart from the same strand of another family", () => {
+    const l = look({ presence: perShape(0, 1) })
+    const a = new Float32Array(MOST_STRANDS * 2)
+    const b = new Float32Array(MOST_STRANDS * 2)
+    const spanA = strands(l, view({ angle: 0 }), 0, family([1, 0], 0), a)
+    const spanB = strands(l, view({ angle: 0 }), 1, family([1, 0], 0), b)
+    expect(spanB).toEqual(spanA)
+    const presences = Array.from({ length: spanA.count }, (_, j) => a[j * 2]!)
+    expect(new Set(presences.map((p) => p.toFixed(3))).size).toBeGreaterThan(spanA.count / 2)
+    expect(presences.filter((p, j) => Math.abs(p - b[j * 2]!) > 1e-3).length).toBeGreaterThan(spanA.count / 2)
   })
 })
