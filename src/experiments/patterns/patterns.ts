@@ -345,6 +345,10 @@ uniform int uVoice[2];
 uniform float uScene[2];
 uniform vec3 uOsc[2];
 uniform vec2 uEnds[2];
+// The weight a whole element has: the larger end of weight's swing, or the slider.
+uniform float uWeightFull;
+// The least of the pattern that stays: the most visible set of elements is never let below this.
+uniform float uHold;
 
 out vec4 outColor;
 
@@ -405,6 +409,36 @@ float voiced(int r, int cls, int classes, vec2 key) {
   return mix(uEnds[r].x, uEnds[r].y, oscWave(o.x, uOscTime / period + phase, k));
 }
 
+// An element's presence and weight, lifted so the pattern never goes blank.
+// Two routes on different periods drift in and out of step, and where one set
+// has faded just as the other has shrunk, nothing is left: the scene seemed to
+// fade out and restart. So the most visible ink class — presence times weight
+// as a share of a whole element — is held at uHold, and every class is lifted
+// by the same factor, which keeps their order and is continuous as the lead
+// changes hands. Not for each-element copies, whose own phases never all agree.
+vec2 shown(int cls, int classes, vec2 key) {
+  float p = clamp(voiced(${PRESENCE}, cls, classes, key), 0.0, 1.0);
+  float w = voiced(${WEIGHT}, cls, classes, key);
+  if (uHold <= 0.0 || uVoice[0] == 2 || uVoice[1] == 2) return vec2(p, w);
+  float full = max(uWeightFull, 1e-4);
+  float m = 0.0;
+  for (int k = 0; k < 3; k++) {
+    if (k >= classes) break;
+    float pk = clamp(voiced(${PRESENCE}, k, classes, key), 0.0, 1.0);
+    float wk = clamp(voiced(${WEIGHT}, k, classes, key) / full, 0.0, 1.0);
+    m = max(m, pk * wk);
+  }
+  if (m >= uHold) return vec2(p, w);
+  float rel = clamp(w / full, 0.0, 1.0);
+  // Everything at nothing together: every class is the lead, so each comes up to the hold.
+  if (m < 1e-5) return vec2(max(p, sqrt(uHold)), max(rel, sqrt(uHold)) * full);
+  float g = uHold / m;
+  float target = p * rel * g;
+  float p2 = min(1.0, p * sqrt(g));
+  float rel2 = p2 > 1e-5 ? min(1.0, target / p2) : rel;
+  return vec2(p2, rel2 * full);
+}
+
 // Each mode returns premultiplied colour and coverage.
 
 // A sine, or a triangle wave through the same peaks.
@@ -424,12 +458,13 @@ vec4 lines(vec2 q, int base, float t) {
     float idx = floor(s);
     int parity = int(mod(idx, 2.0));
     vec2 key = vec2(mod(idx, KEY), float(k));
-    float w0 = voiced(${WEIGHT}, parity, 2, key);
+    vec2 pw = shown(parity, 2, key);
+    float w0 = pw.y;
     float w = clamp(w0 * (1.0 + uMorph * 0.9 * sin(t * TAU * 0.2 + mod(idx, 12.0) * STEP + float(k) * 2.1)), 0.0, 0.98);
     float d = abs(fract(s) - 0.5);
     float aa = fwidth(s);
     // As for shapes: a line thinned to nothing takes its last hairline with it.
-    float c = (1.0 - smoothstep(w * 0.5 - aa, w * 0.5 + aa, d)) * clamp(voiced(${PRESENCE}, parity, 2, key), 0.0, 1.0) * clamp(w * 0.5 / aa, 0.0, 1.0);
+    float c = (1.0 - smoothstep(w * 0.5 - aa, w * 0.5 + aa, d)) * pw.x * clamp(w * 0.5 / aa, 0.0, 1.0);
     vec3 col = ink(base + 2 * k + parity);
     o = o * (1.0 - c) + vec4(col * c, c);
   }
@@ -443,11 +478,13 @@ vec4 weave(vec2 q, int base, float t) {
   int py = int(mod(cell.y, 2.0));
   vec2 kx = vec2(mod(cell.x, KEY), 0.0);
   vec2 ky = vec2(mod(cell.y, KEY), 1.0);
-  float wx = clamp(voiced(${WEIGHT}, px, 2, kx) * (1.0 + uMorph * 0.6 * sin(t * TAU * 0.15 + mod(cell.x, 12.0) * STEP)), 0.02, 1.0);
-  float wy = clamp(voiced(${WEIGHT}, py, 2, ky) * (1.0 + uMorph * 0.6 * sin(t * TAU * 0.15 + mod(cell.y, 12.0) * STEP + 1.3)), 0.02, 1.0);
+  vec2 pwx = shown(px, 2, kx);
+  vec2 pwy = shown(py, 2, ky);
+  float wx = clamp(pwx.y * (1.0 + uMorph * 0.6 * sin(t * TAU * 0.15 + mod(cell.x, 12.0) * STEP)), 0.02, 1.0);
+  float wy = clamp(pwy.y * (1.0 + uMorph * 0.6 * sin(t * TAU * 0.15 + mod(cell.y, 12.0) * STEP + 1.3)), 0.02, 1.0);
   vec2 aa = fwidth(q);
-  float cWarp = (1.0 - smoothstep(wx * 0.5 - aa.x, wx * 0.5 + aa.x, abs(f.x))) * clamp(voiced(${PRESENCE}, px, 2, kx), 0.0, 1.0);
-  float cWeft = (1.0 - smoothstep(wy * 0.5 - aa.y, wy * 0.5 + aa.y, abs(f.y))) * clamp(voiced(${PRESENCE}, py, 2, ky), 0.0, 1.0);
+  float cWarp = (1.0 - smoothstep(wx * 0.5 - aa.x, wx * 0.5 + aa.x, abs(f.x))) * pwx.x;
+  float cWeft = (1.0 - smoothstep(wy * 0.5 - aa.y, wy * 0.5 + aa.y, abs(f.y))) * pwy.x;
   float n = float(uCross);
   bool warpOver = mod(cell.x + cell.y, 2.0 * n) < n;
   // Rounded across its width, as a ribbon is.
@@ -564,10 +601,11 @@ vec4 blobs(vec2 q, int base) {
       float th = atan(d.y, d.x) + spin;
       // Geometric shapes turn as they evolve, neighbours turning opposite ways, as gears do.
       if (uForm >= 2 && uForm <= 4) th += (which == 1 ? -1.0 : 1.0) * uMorph * uTime * 0.6;
-      float R = voiced(${WEIGHT}, which, classes, key) * 0.5 * size * form(th);
+      vec2 pw = shown(which, classes, key);
+      float R = pw.y * 0.5 * size * form(th);
       // The last term lets a shape shrinking to nothing take its last pixel with it:
       // at R = 0 the edge's antialiasing alone would still half-cover the centre.
-      float c = (1.0 - smoothstep(R - aa, R + aa, r)) * clamp(voiced(${PRESENCE}, which, classes, key), 0.0, 1.0) * clamp(R / aa, 0.0, 1.0);
+      float c = (1.0 - smoothstep(R - aa, R + aa, r)) * pw.x * clamp(R / aa, 0.0, 1.0);
       // The most present shape wins a pixel; where two are both whole, the one it is deeper inside.
       float score = c + 0.001 * (R - r);
       if (score > best) {
@@ -695,6 +733,8 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
     "uScene",
     "uOsc",
     "uEnds",
+    "uWeightFull",
+    "uHold",
   ] as const
   const at = Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)])) as Record<
     (typeof names)[number],
@@ -856,6 +896,11 @@ export function createPatterns(canvas: HTMLCanvasElement, initial: Settings) {
       at.uEnds,
       routes.flatMap((r) => r.ends),
     )
+    gl.uniform1f(
+      at.uWeightFull,
+      settings.weightBy === "slider" ? settings.weight : Math.max(settings.weight, settings.weightTo),
+    )
+    gl.uniform1f(at.uHold, settings.hold)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
 
     ctx.setTransform(1, 0, 0, 1, 0, 0)

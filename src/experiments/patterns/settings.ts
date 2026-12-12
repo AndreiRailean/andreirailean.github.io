@@ -85,6 +85,8 @@ export type Settings = {
   sides: number
   /** How much of each shape, line or ribbon shows: 1 all of it, 0 none. */
   presence: number
+  /** The least of the pattern that stays: the most visible set of elements is never let below this. */
+  hold: number
   /** Copies of the pattern laid over each other. */
   layers: number
   /** The pattern the layers above the first draw: the same one, or another. */
@@ -515,6 +517,22 @@ export const CONTROLS: Control[] = [
   },
   {
     kind: "slider",
+    key: "hold",
+    label: "never below",
+    group: "pattern",
+    min: 0,
+    max: 1,
+    step: 0.01,
+    format: unit,
+    hint: "The least of the pattern that stays while presence and weight swing. Two oscillators on different periods fall into step now and then, and where one set has faded just as the other has shrunk, nothing is left and the pattern seems to restart. The most visible set is never let below this share of a whole line or shape; the rest are lifted with it. 0 lets the pattern go blank. Each-element copies never all agree, so they are left alone.",
+    inert: (settings: Settings) =>
+      !hasElements(settings) ||
+      (settings.presenceBy === "slider" && settings.weightBy === "slider" && settings.presence > 0) ||
+      settings.presencePer === "each" ||
+      settings.weightPer === "each",
+  },
+  {
+    kind: "slider",
     key: "layers",
     label: "layers",
     group: "layers",
@@ -813,6 +831,7 @@ export const DEFAULT_SETTINGS: Settings = {
   form: "blob",
   sides: 6,
   presence: 1,
+  hold: 0.3,
   osc1Shape: "sine",
   osc1Period: 8,
   osc1Spread: 0,
@@ -863,6 +882,7 @@ export const TRACKS: Partial<Record<NumericKey, Track>> = {
   spin: { min: 0, max: 30, step: 0.5 },
   sides: { min: 3, max: 12, step: 1 },
   presence: { min: 0, max: 1, step: 0.01 },
+  hold: { min: 0, max: 1, step: 0.01 },
   osc1Period: OSC_PERIOD_TRACK,
   osc1Spread: OSC_SPREAD_TRACK,
   osc2Period: OSC_PERIOD_TRACK,
@@ -988,6 +1008,7 @@ export const REGISTRY: readonly Slot[] = [
   sourceSlot("hueBy", OSC_COUNT),
   { key: "hueTo", kind: "num", grid: 1, origin: 0, bits: 9 },
   { key: "weightTo", kind: "num", grid: 0.01, origin: 0, bits: 7 },
+  { key: "hold", kind: "num", grid: 0.01, origin: 0, bits: 7 },
 ]
 
 export const { settingsToQuery, urlForSettings, settingsFromQuery, namesASetting } = packedAddress<Settings>({

@@ -51,6 +51,14 @@ build could not answer. This file holds the traps.
   step round the cycle — half on a checker and on lines, a third on brick and
   hex — which is the yo-yo. GLSL's `random` uses its own hash, so it wanders
   differently from the CPU's, which no one compares.
+- **`hold` keeps the pattern from going blank** (`shown()` in the shader).
+  Two routes on different periods drift in and out of step, and where one ink
+  class has faded just as the other has shrunk nothing is left — wavy went
+  blank three times a minute and read as fading out and restarting. The most
+  visible class's presence × weight (as a share of a whole element) is held at
+  `hold`, every class lifted by the same factor. Each-element voices are left
+  alone. At 0.3 the hold changes none of polka, spots or yo-yo, frame for
+  frame; their weakest class never drops that low.
 - **The shape's outline is five harmonics** in angle, amplitudes and phases
   moved by `shapeAt` on the CPU. The shader checks the 3x3 neighbouring cells,
   so a large shape crosses its cell and joins its neighbours. The nearest
@@ -73,6 +81,12 @@ mod 3`, the axial form of the triangular lattice's three-colouring; square
   do the same, or it loses precision as the drift grows.
 
 ## Traps
+
+- **`experiment.pause()` toggles.** A probe that calls it once per run pauses
+  the first run and unpauses the second, so real time leaks in between
+  samples and two identical runs differ by up to 17% of the frame. Call
+  `pause(true)`, and run the same scene twice as the control before comparing
+  two settings.
 
 - **A stripe edge that cuts a thread breaks the twill into specks.** When
   `settAt` breathed widths continuously and the shader coloured each pixel by
