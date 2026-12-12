@@ -647,11 +647,6 @@ float form(float th) {
   return 1.0 - depth + depth * abs(cos(n * a * 0.5));
 }
 
-// Where the shape of cell (cx, cy) sits.
-vec2 centreOf(float cx, float cy, float rh, float offset) {
-  return vec2(cx + 0.5 + offset * mod(cy, 2.0), (cy + 0.5) * rh);
-}
-
 // Which ink a cell's shape takes. Square: a two-ink checker. Brick and hex:
 // three inks, no two neighbours alike.
 int inkOf(float cx, float cy) {
@@ -670,57 +665,6 @@ vec2 link(vec2 q, vec2 a, vec2 b, vec3 ia, vec3 ib, float aa) {
   return vec2((1.0 - smoothstep(-aa, aa, d)) * own.x * clamp(r / aa, 0.0, 1.0), own.z);
 }
 
-// Lines from every shape to its neighbours on the same grid: right along the
-// row, and up to the one above on a square lattice or the two above on brick
-// and hex. Each shape's presence and weight are worked out once, for rows
-// -1..2 and five columns round the pixel, and shared by the links that meet it.
-vec4 links(vec2 q, int base, float rh, float offset, int classes, float aa) {
-  float cy0 = floor(q.y / rh);
-  float x0[4];
-  vec2 at[20];
-  vec3 info[20];
-  for (int j = 0; j < 4; j++) {
-    float cy = cy0 + float(j - 1);
-    x0[j] = floor(q.x - offset * mod(cy, 2.0));
-    for (int i = 0; i < 5; i++) {
-      float cx = x0[j] + float(i - 2);
-      vec2 key = vec2(mod(cx, KEY), mod(cy, KEY));
-      int which = inkOf(cx, cy);
-      float size = 1.0 + uVary * 0.3 * (hash(key.yx + 7.0) - 0.5);
-      vec2 pw = shown(which, classes, key);
-      at[j * 5 + i] = centreOf(cx, cy, rh, offset);
-      info[j * 5 + i] = vec3(pw.x, uLinks * 0.25 * pw.y * size, float(which));
-    }
-  }
-  float best = 0.0;
-  int cls = 0;
-  for (int j = 0; j < 3; j++) {
-    float cy = cy0 + float(j - 1);
-    for (int i = 1; i < 4; i++) {
-      int a = j * 5 + i;
-      float cx = x0[j] + float(i - 2);
-      // Up to three neighbours: right, then the one or two above.
-      for (int e = 0; e < 3; e++) {
-        int b = a + 1;
-        if (e > 0) {
-          if (uLattice == 0 && e == 2) continue;
-          // The column above: straight up on a square lattice, half a cell either side otherwise.
-          float x = uLattice == 0 ? at[a].x : at[a].x + (e == 1 ? -0.5 : 0.5);
-          int col = int(floor(x - 0.5 - offset * mod(cy + 1.0, 2.0) + 0.5) - x0[j + 1]) + 2;
-          if (col < 0 || col > 4) continue;
-          b = (j + 1) * 5 + col;
-        }
-        vec2 c = link(q, at[a], at[b], info[a], info[b], aa);
-        if (c.x > best) {
-          best = c.x;
-          cls = int(c.y);
-        }
-      }
-    }
-  }
-  return vec4(ink(base + cls) * best, best);
-}
-
 vec4 blobs(vec2 q, int base) {
   // Brick and hex offset every other row by half a cell; hex also closes the rows up.
   float rh = uLattice == 2 ? 0.8660254 : 1.0;
@@ -728,17 +672,28 @@ vec4 blobs(vec2 q, int base) {
   int classes = uLattice == 0 ? 2 : 3;
   float aa = length(fwidth(q));
   float cy0 = floor(q.y / rh);
+  // Unless an element runs its own copy, what shows depends on its ink alone:
+  // work it out once per ink rather than once per shape.
+  bool perInk = uVoice[0] != 2 && uVoice[1] != 2;
+  vec2 byInk[3];
+  for (int k = 0; k < 3; k++) byInk[k] = perInk && k < classes ? shown(k, classes, vec2(0.0)) : vec2(0.0);
   float cov = 0.0;
   float best = -1e9;
   vec3 col = vec3(0.0);
+  // Each shape's centre, (presence, link half-width, ink) and row start, kept for the links.
+  vec2 at[9];
+  vec3 info[9];
+  float x0[3];
   // A large shape reaches into its neighbours' cells and joins them.
   for (int j = -1; j <= 1; j++) {
     float cy = cy0 + float(j);
     float ox = offset * mod(cy, 2.0);
     float cx0 = floor(q.x - ox);
+    x0[j + 1] = cx0;
     for (int i = -1; i <= 1; i++) {
       float cx = cx0 + float(i);
-      vec2 d = q - vec2(cx + 0.5 + ox, (cy + 0.5) * rh);
+      vec2 centre = vec2(cx + 0.5 + ox, (cy + 0.5) * rh);
+      vec2 d = q - centre;
       float r = length(d);
       vec2 key = vec2(mod(cx, KEY), mod(cy, KEY));
       int which = inkOf(cx, cy);
@@ -747,7 +702,10 @@ vec4 blobs(vec2 q, int base) {
       float th = atan(d.y, d.x) + spin;
       // Geometric shapes turn as they evolve, neighbours turning opposite ways, as gears do.
       if (uForm >= 2 && uForm <= 4) th += (which == 1 ? -1.0 : 1.0) * uMorph * uTime * 0.6;
-      vec2 pw = shown(which, classes, key);
+      vec2 pw = perInk ? byInk[which] : shown(which, classes, key);
+      int n = (j + 1) * 3 + i + 1;
+      at[n] = centre;
+      info[n] = vec3(pw.x, uLinks * 0.25 * pw.y * size, float(which));
       float R = pw.y * 0.5 * size * form(th);
       // The last term lets a shape shrinking to nothing take its last pixel with it:
       // at R = 0 the edge's antialiasing alone would still half-cover the centre.
@@ -763,8 +721,38 @@ vec4 blobs(vec2 q, int base) {
   }
   vec4 shapes = vec4(col * cov, cov);
   if (uLinks <= 0.0) return shapes;
+  // Links: from every shape to its neighbours on the same grid, right along the
+  // row and up to the one (square) or two (brick, hex) above, among the nine
+  // shapes already worked out, so a link costs no more than its distance.
+  float lc = 0.0;
+  int lcls = 0;
+  for (int j = 0; j < 3; j++) {
+    float cy = cy0 + float(j - 1);
+    for (int i = 0; i < 3; i++) {
+      int a = j * 3 + i;
+      for (int e = 0; e < 3; e++) {
+        int b;
+        if (e == 0) {
+          if (i == 2) continue;
+          b = a + 1;
+        } else {
+          if (j == 2 || (uLattice == 0 && e == 2)) continue;
+          // The column above: straight up on a square lattice, half a cell either side otherwise.
+          float x = uLattice == 0 ? at[a].x : at[a].x + (e == 1 ? -0.5 : 0.5);
+          int c = int(floor(x - 0.5 - offset * mod(cy + 1.0, 2.0) + 0.5) - x0[j + 1]) + 1;
+          if (c < 0 || c > 2) continue;
+          b = (j + 1) * 3 + c;
+        }
+        vec2 l = link(q, at[a], at[b], info[a], info[b], aa);
+        if (l.x > lc) {
+          lc = l.x;
+          lcls = int(l.y);
+        }
+      }
+    }
+  }
   // The links lie behind the shapes they join.
-  return links(q, base, rh, offset, classes, aa) * (1.0 - cov) + shapes;
+  return vec4(ink(base + lcls) * lc, lc) * (1.0 - cov) + shapes;
 }
 
 void main() {
