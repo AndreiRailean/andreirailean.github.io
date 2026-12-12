@@ -54,10 +54,18 @@ build could not answer. This file holds the traps.
 - **`hold` keeps the pattern from going blank** (`shown()` in the shader).
   Two routes on different periods drift in and out of step, and where one ink
   class has faded just as the other has shrunk nothing is left — wavy went
-  blank three times a minute and read as fading out and restarting. The most
-  visible class's presence × weight (as a share of a whole element) is held at
-  `hold`, every class lifted by the same factor. Each-element voices are left
-  alone. At 0.3 the hold changes none of polka, spots or yo-yo, frame for
+  blank three times a minute and read as fading out and restarting. When the
+  most visible class's presence × weight (as a share of a whole element) falls
+  below `hold`, the shortfall is added back, shared by a softmax of the
+  classes' visibility. **Never divide by the visibility here**: the first
+  version scaled every class by `hold / max`, and as both classes neared
+  nothing the ratio swung and one frame changed 10.5% of the ink, against
+  1.5% at most without it — the white flash Andrei saw. The second split the
+  lift by raising presence to the target's square root, which overshot a set
+  whole in width and gone in presence: 4.9%. Now presence and weight each move
+  the same share of the way to whole, solved so their product is exactly the
+  target, and the largest frame-to-frame jump is 1.5%, as without a hold.
+  Each-element voices are left alone. At 0.3 the hold changes none of polka, spots or yo-yo, frame for
   frame; their weakest class never drops that low.
 - **The shape's outline is five harmonics** in angle, amplitudes and phases
   moved by `shapeAt` on the CPU. The shader checks the 3x3 neighbouring cells,

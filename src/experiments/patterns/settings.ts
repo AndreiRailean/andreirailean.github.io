@@ -524,7 +524,7 @@ export const CONTROLS: Control[] = [
     max: 1,
     step: 0.01,
     format: unit,
-    hint: "The least of the pattern that stays while presence and weight swing. Two oscillators on different periods fall into step now and then, and where one set has faded just as the other has shrunk, nothing is left and the pattern seems to restart. The most visible set is never let below this share of a whole line or shape; the rest are lifted with it. 0 lets the pattern go blank. Each-element copies never all agree, so they are left alone.",
+    hint: "The least of the pattern that stays while presence and weight swing. Two oscillators on different periods fall into step now and then, and where one set has faded just as the other has shrunk, nothing is left and the pattern seems to restart. When the most visible set falls below this share of a whole line or shape, the shortfall is added back, mostly to that set; two sets level with each other share it. 0 lets the pattern go blank. Each-element copies never all agree, so they are left alone.",
     inert: (settings: Settings) =>
       !hasElements(settings) ||
       (settings.presenceBy === "slider" && settings.weightBy === "slider" && settings.presence > 0) ||

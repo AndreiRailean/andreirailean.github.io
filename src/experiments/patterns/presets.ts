@@ -1189,7 +1189,7 @@ export const PRESETS: Preset<Settings>[] = [
   },
   {
     label: "wavy",
-    hint: "Two layers of grey waving lines crossed at right angles on white, the lines taking turns to thin away and fade on two oscillators that drift in and out of step, never all at once.",
+    hint: "Two layers of grey waving lines crossed at right angles on white, the lines of each layer taking turns to thin away to nothing and swell back, never all at once.",
     settings: {
       mode: "lines",
       scale: 117,
@@ -1233,7 +1233,7 @@ export const PRESETS: Preset<Settings>[] = [
       osc3Shape: "random",
       osc3Period: 12,
       osc3Spread: 0,
-      presenceBy: "osc2",
+      presenceBy: "slider",
       presencePer: "ink",
       presenceTo: 0,
       weightBy: "osc1",

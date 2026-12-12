@@ -412,31 +412,47 @@ float voiced(int r, int cls, int classes, vec2 key) {
 // An element's presence and weight, lifted so the pattern never goes blank.
 // Two routes on different periods drift in and out of step, and where one set
 // has faded just as the other has shrunk, nothing is left: the scene seemed to
-// fade out and restart. So the most visible ink class — presence times weight
-// as a share of a whole element — is held at uHold, and every class is lifted
-// by the same factor, which keeps their order and is continuous as the lead
-// changes hands. Not for each-element copies, whose own phases never all agree.
+// fade out and restart. So when the most visible ink class — presence times
+// weight as a share of a whole element — falls below uHold, the shortfall is
+// added back, shared among the classes by a softmax of their visibility: the
+// clear leader takes nearly all of it, two tied classes half each. Nothing in
+// it divides by the visibility, which is what made an earlier version, which
+// scaled every class by uHold over the leader's, flash as both neared nothing.
+// Not for each-element copies, whose own phases never all agree.
+// How sharply the shortfall goes to the leader: steeper holds the leader nearer uHold.
+const float SHARE = 4.0;
 vec2 shown(int cls, int classes, vec2 key) {
   float p = clamp(voiced(${PRESENCE}, cls, classes, key), 0.0, 1.0);
   float w = voiced(${WEIGHT}, cls, classes, key);
   if (uHold <= 0.0 || uVoice[0] == 2 || uVoice[1] == 2) return vec2(p, w);
   float full = max(uWeightFull, 1e-4);
+  float vis[3];
   float m = 0.0;
   for (int k = 0; k < 3; k++) {
-    if (k >= classes) break;
+    vis[k] = 0.0;
+    if (k >= classes) continue;
     float pk = clamp(voiced(${PRESENCE}, k, classes, key), 0.0, 1.0);
     float wk = clamp(voiced(${WEIGHT}, k, classes, key) / full, 0.0, 1.0);
-    m = max(m, pk * wk);
+    vis[k] = pk * wk;
+    m = max(m, vis[k]);
   }
   if (m >= uHold) return vec2(p, w);
+  float den = 0.0;
+  for (int k = 0; k < 3; k++) {
+    if (k < classes) den += exp(SHARE * (vis[k] - m));
+  }
   float rel = clamp(w / full, 0.0, 1.0);
-  // Everything at nothing together: every class is the lead, so each comes up to the hold.
-  if (m < 1e-5) return vec2(max(p, sqrt(uHold)), max(rel, sqrt(uHold)) * full);
-  float g = uHold / m;
-  float target = p * rel * g;
-  float p2 = min(1.0, p * sqrt(g));
-  float rel2 = p2 > 1e-5 ? min(1.0, target / p2) : rel;
-  return vec2(p2, rel2 * full);
+  float target = p * rel + (uHold - m) * exp(SHARE * (p * rel - m)) / den;
+  // Presence and weight each move the same share s of the way to whole, s
+  // chosen so their product is exactly the target. Raising either one to the
+  // target's square root instead overshot a set that was whole in one and gone
+  // in the other, and one frame in thirty changed 4.9% of the ink.
+  float qa = (1.0 - p) * (1.0 - rel);
+  float qb = p * (1.0 - rel) + rel * (1.0 - p);
+  float qc = p * rel - target;
+  float sh = qa > 1e-5 ? (-qb + sqrt(max(0.0, qb * qb - 4.0 * qa * qc))) / (2.0 * qa) : -qc / max(qb, 1e-5);
+  sh = clamp(sh, 0.0, 1.0);
+  return vec2(p + (1.0 - p) * sh, (rel + (1.0 - rel) * sh) * full);
 }
 
 // Each mode returns premultiplied colour and coverage.
