@@ -73,6 +73,15 @@ export type WallEntry = {
  *
  * The leads so far, newest first. Each was its piece's primary.
  *
+ * **Patterns' `wavy`**, with yo-yo, terraces, rosettes, lattice, polka,
+ * gummies and fret woven in. Andrei asked for the scenes whose pattern changes
+ * most, leaving out the fabrics that hold still; sliding across the screen does
+ * not count as change, and houndstooth, a fabric, does change. So every preset
+ * was measured, over two runs, by the share of the picture that changed in half
+ * a second with the drift stopped. These eight averaged 14% or more; every
+ * other preset averaged 12.4% or less. Each pins the seed its page rolled in
+ * the first of those runs.
+ *
  * **Kaleidoscope's `the dome`**, a scene Andrei saved from his screen, with
  * eleven more woven in. Andrei named twelve of its twenty-four presets. It is
  * the first piece published whose presets roll their seed, so each entry pins
@@ -133,6 +142,15 @@ export type WallEntry = {
  */
 export const WALL: readonly WallEntry[] = [
   {
+    id: "patterns-wavy",
+    title: "wavy",
+    piece: "patterns",
+    pieceTitle: "Patterns",
+    note: "Two layers of grey waving lines crossed at right angles on white, the lines of each layer taking turns to thin away to nothing and swell back, never all at once.",
+    runner: "patterns.fae2a5d378e3.js",
+    scene: "__7__-f__79-DaANxCPETWWmryAPAIC6pAAWOAcJFkFPIAvgAOgQdYBAKDwAGkAZAAA",
+  },
+  {
     id: "kaleidoscope-the-dome",
     title: "the dome",
     piece: "kaleidoscope",
@@ -176,6 +194,15 @@ export const WALL: readonly WallEntry[] = [
     note: "A field of columns seen from above, purple running into red, leaning together in a quick, veering wind as wide gusts sweep across.",
     runner: "dotfield.ef90bb509bb6.js",
     scene: "vov___9wLjQmSXxGDcXKlh4qgUjIwAAEAAKsiEZNcDwhNVCRGAAG",
+  },
+  {
+    id: "patterns-yo-yo",
+    title: "yo-yo",
+    piece: "patterns",
+    pieceTitle: "Patterns",
+    note: "Pebbles taking turns: each of the three inks' shapes fades out and back on one oscillator, a third of a cycle after the last, so as one set goes the next arrives.",
+    runner: "patterns.fae2a5d378e3.js",
+    scene: "__7__-f__79-x8AQRCMhwZAHgoUVHogoUAZvzQcJZ4APIA5gJiwQdYFACDwAGkUPAAA",
   },
   {
     id: "streakers-dimensions",
@@ -223,6 +250,15 @@ export const WALL: readonly WallEntry[] = [
     scene: "_-__7___QE_IyQUJSxwJiySiPDFAAol5_yAMADxoAw4UCgwoACgAAA4",
   },
   {
+    id: "patterns-terraces",
+    title: "terraces",
+    piece: "patterns",
+    pieceTitle: "Patterns",
+    note: "Stepped stripes in gradations of one hue, a second set half a step out of line over the first, the two sets of each taking turns to thin.",
+    runner: "patterns.fae2a5d378e3.js",
+    scene: "__7__-f__79-CAAKBCRkyZAIwcYRvAYoKAUM44cIAAAPIBhgJiwQdYBAKDwAGkKPQAA",
+  },
+  {
     id: "artdeco-snowflake",
     title: "snowflake",
     piece: "artdeco",
@@ -266,6 +302,15 @@ export const WALL: readonly WallEntry[] = [
     note: "A fire four metres across, seen from a metre away, so there is no column to look at — only what crosses: white-hot where an ember is burning hardest, deep blue as it cools, and the splinters arriving in fans. Its colours are a blackbody's, rotated off the Planck curve rather than chosen.",
     runner: "embers.da2cfdf8bf93.js",
     scene: "____-0AW29AnEGQE_EY9a0YGERRZLojAtkAMMqLEI",
+  },
+  {
+    id: "patterns-rosettes",
+    title: "rosettes",
+    piece: "patterns",
+    pieceTitle: "Patterns",
+    note: "A seeded eight-fold motif on a square lattice, in gradations of one hue on a deep ground, folding and unfolding as it evolves; the angle rocks slowly.",
+    runner: "patterns.fae2a5d378e3.js",
+    scene: "__7__-f__79-zgAVRCUBwZAHkYYVUQA8jAH3DIcIAAFXIBNgDGwQdYBADFoAGkUPAAA",
   },
   {
     id: "melting-ora",
@@ -313,6 +358,15 @@ export const WALL: readonly WallEntry[] = [
     scene: "___f________cEIggYaYYVCAQxCCwwLQAAUJQQwCAACgADIEAAMgAoAFUAAYCh3w",
   },
   {
+    id: "patterns-lattice",
+    title: "lattice",
+    piece: "patterns",
+    pieceTitle: "Patterns",
+    note: "Black and white stars on a brick lattice, tied to each other by fine lines, turning as gears do while one set fades and the other returns.",
+    runner: "patterns.fae2a5d378e3.js",
+    scene: "__7__-f__79-xoALRCPBwZAHgAAPAAQeUAd47ocJ0ADLIBXgJiwQdYFACDwAGkUPJIA",
+  },
+  {
     id: "streakers-saturn",
     title: "saturn",
     piece: "streakers",
@@ -356,6 +410,15 @@ export const WALL: readonly WallEntry[] = [
     note: "The plain kaleidoscope: eight mirrored segments, one stem in each growing out from the middle, the whole drawing growing, holding and undrawing at once.",
     runner: "kaleidoscope.ca23580a3fc7.js",
     scene: "-_7______34wAIUdRi5LeB7IF3DQ4QAB4AChDwngAAAASUAOAXQAALoAADFB5QCAA",
+  },
+  {
+    id: "patterns-polka",
+    title: "polka",
+    piece: "patterns",
+    pieceTitle: "Patterns",
+    note: "Circles on a square lattice in a two-ink checker, the two sets swapping: as one fades and shrinks the other swells into its place.",
+    runner: "patterns.fae2a5d378e3.js",
+    scene: "__7__-f__79-xgAORCMhwZAHlecUFAAAAAMVRIcIwABPIAvgJiwQdYFAKDwAGkUPAAA",
   },
   {
     id: "psyxels-alive",
@@ -403,6 +466,15 @@ export const WALL: readonly WallEntry[] = [
     scene: "____YHhmNHgAxzoCSY2CWAATOyNcwq",
   },
   {
+    id: "patterns-gummies",
+    title: "gummies",
+    piece: "patterns",
+    pieceTitle: "Patterns",
+    note: "Pebbles at higher contrast: split-complementary shapes bright on a dark ground, changing shape faster while the colours turn round the wheel.",
+    runner: "patterns.fae2a5d378e3.js",
+    scene: "__7__-f__79-yYAQRCMhwZAHjWXfTBWWyR-XmQcJJ4APIBNgJiwQdYBACDwAGkUPAAA",
+  },
+  {
     id: "kaleidoscope-lattice",
     title: "lattice",
     piece: "kaleidoscope",
@@ -446,6 +518,15 @@ export const WALL: readonly WallEntry[] = [
     note: "Andrei's: four with sides of their own, two stems each way at 60°, a small cut-out circle that changes size every drawing, flowing.",
     runner: "artdeco.b8c2c26d9d98.js",
     scene: "___f________cDAagkSQ5SFEQwggwwLQAAc9SAIQgABACbLOoJElMoAFUAAYCh3w",
+  },
+  {
+    id: "patterns-fret",
+    title: "fret",
+    piece: "patterns",
+    pieceTitle: "Patterns",
+    note: "Stepped lines in black on white, square at every corner, as a fret or a battlement is: the steps slide along the lines, and the lines thicken and thin.",
+    runner: "patterns.fae2a5d378e3.js",
+    scene: "__7__-f__79-BQAERCZBwZAHgAAPAIgePAKQcocJwAAPIBNgJiwQdYBACDwAGkUPQAA",
   },
   {
     id: "crowd-the-street",
