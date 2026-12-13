@@ -354,9 +354,9 @@ test("a set adds and removes, and will not go below its floor", async ({ page })
 
 /**
  * **Typing is not a shortcut** (#263). While a text field has the focus the
- * panel's keys are left alone, or typing "Luna" would load a preset and the
- * `c` in "Acid" would close the panel under the cursor. What is typed is the
- * setting, and reaches the address.
+ * panel's keys are left alone, or the `c` in "Acid" would close the panel under
+ * the cursor and an arrow moving the caret would step the presets. What is
+ * typed is the setting, and reaches the address.
  */
 test("text typed into the panel is the setting, and no key in it is a shortcut", async ({ page }) => {
   const experiment = await openKit(page, { idle: false })
@@ -367,9 +367,11 @@ test("text typed into the panel is the setting, and no key in it is a shortcut",
   const field = page.locator("#ui .panel input.text")
   await field.click()
   await page.keyboard.type("c2 nr")
+  await page.keyboard.press("ArrowLeft")
+  await page.keyboard.press("ArrowDown")
   expect((await settings(page)).words).toBe("c2 nr")
   await expect(page.locator("#ui .panel"), "a c typed into the field closed the panel").toBeVisible()
-  expect(await shown(page), "a digit typed into the field loaded a preset").toBeUndefined()
+  expect(await shown(page), "an arrow in the field stepped the presets").toBeUndefined()
   expect(await experiment.api(({ api }) => api.decode()), "the address does not carry the text").toMatchObject({
     words: "c2 nr",
   })
@@ -446,7 +448,7 @@ test("Space typed into a field is text, not a pause", async ({ page }) => {
  * The presence half is what keeps the absence half honest: a panel with no copy
  * row passes as readily when the button is gone altogether.
  */
-test("the bar is the actions, copy link and adjust, and the presets are numbered from one", async ({ page }) => {
+test("the bar is the actions, copy link and adjust, and the presets are unnumbered", async ({ page }) => {
   const experiment = await openKit(page, { idle: false })
   expect(await page.locator("#ui .bar button, #ui .bar a").allTextContents()).toEqual([
     "reroll",
@@ -531,28 +533,51 @@ test("c opens the panel and Escape closes it", async ({ page }) => {
 })
 
 /**
- * **A group is a folder in the presets' box, and the arrows cross it — #375.**
- * The fixture's last three presets are the group `later`. Its name shows in
+ * **A group is a folder in the presets' box, drawn where its run is, and the
+ * arrows cross it — #375.** The fixture's fourth to sixth presets are the group
+ * `middle`, so the folder has presets before and after it, and the box's order
+ * must be the list's: the arrows step by position in the list, so a folder
+ * drawn anywhere else would leave them jumping about the box. Its name shows in
  * capitals, as the panel's headings do, and is not a button: folders do not
- * shut. Stepped from the ninth with up and down, the keys of a vertical list,
- * since the arrows going in and out of the group is what one order buys.
+ * shut. Up and down step into it and out the far side.
  */
-test("a group's presets sit in one folder under its name, and up and down step into it", async ({ page }) => {
+test("a group's presets sit in one folder where their run is, and up and down step through it", async ({ page }) => {
   const experiment = await openKit(page, { idle: false })
   const folder = page.locator("#ui .presets .folder")
   await expect(folder).toHaveCount(1)
-  await expect(folder.locator(".group")).toHaveText("later")
+  await expect(folder.locator(".group")).toHaveText("middle")
   await expect(folder.locator(".group")).toHaveCSS("text-transform", "uppercase")
   await expect(folder.locator("button:not(.preset)"), "a folder has a button of its own").toHaveCount(0)
-  await expect(folder.locator(".preset")).toHaveText(["scene 10", "scene 11", "scene 12"])
-  await expect(page.locator("#ui .presets > .preset")).toHaveCount(9)
+  await expect(folder.locator(".preset")).toHaveText(["scene 4", "scene 5", "scene 6"])
+  await expect(page.locator("#ui .presets .preset")).toHaveText(
+    Array.from({ length: 12 }, (_, index) => `scene ${index + 1}`),
+  )
+  const top = await page
+    .locator("#ui .presets > *")
+    .evaluateAll((items) => items.map((item) => (item.classList.contains("folder") ? "folder" : item.textContent)))
+  expect(top, "the folder is not between the third and seventh").toEqual([
+    "Presets",
+    "scene 1",
+    "scene 2",
+    "scene 3",
+    "folder",
+    "scene 7",
+    "scene 8",
+    "scene 9",
+    "scene 10",
+    "scene 11",
+    "scene 12",
+  ])
 
-  await experiment.api(({ api }) => api.preset(9))
+  await experiment.api(({ api }) => api.preset(3))
   await page.locator("body").click({ position: { x: 5, y: 5 } })
   await page.keyboard.press("ArrowDown")
-  expect(await shown(page), "down did not step into the group").toBe("9")
+  expect(await shown(page), "down did not step into the group").toBe("3")
   await page.keyboard.press("ArrowUp")
-  expect(await shown(page), "up did not step back out").toBe("8")
+  expect(await shown(page), "up did not step back out").toBe("2")
+  await experiment.api(({ api }) => api.preset(6))
+  await page.keyboard.press("ArrowDown")
+  expect(await shown(page), "down did not step out of the far side").toBe("6")
 })
 
 /**
@@ -634,6 +659,35 @@ test("a focused slider keeps its arrow keys, and a log track's arrows do not sta
   await page.keyboard.press("ArrowLeft")
   await page.keyboard.press("ArrowLeft")
   expect(Number((await settings(page)).span), "the log track did not come back down").toBeLessThan(1)
+})
+
+/**
+ * **Up and down leave the panel alone** (#378's review). A focused slider keeps
+ * them, and so does a focused panel button, since up and down scroll a panel
+ * that overflows and a button there is a setting being worked. The same key
+ * pressed from the page steps, so the guard has not simply switched them off.
+ */
+test("up and down on a focused slider or panel button leave the presets alone", async ({ page }) => {
+  const experiment = await openKit(page, { idle: false })
+  await experiment.api(({ api }) => {
+    api.pause(true)
+    api.panel(true)
+    api.preset(1)
+  })
+
+  await page.locator('#ui .panel input[type=range][data-key="amount"]').focus()
+  await page.keyboard.press("ArrowUp")
+  expect(await shown(page), "up on a focused slider stepped the presets").not.toBe("1")
+  expect((await settings(page)).amount, "up on a focused slider did not move it").toBe(0.5)
+
+  await experiment.api(({ api }) => api.preset(1))
+  await page.locator("#ui .panel button.mode").first().focus()
+  await page.keyboard.press("ArrowDown")
+  expect(await shown(page), "down on a focused panel button stepped the presets").toBe("0")
+
+  await page.locator("body").click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press("ArrowDown")
+  expect(await shown(page), "down from the page did not step").toBe("1")
 })
 
 /**

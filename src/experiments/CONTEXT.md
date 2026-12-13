@@ -86,9 +86,12 @@ Every value also lands on a declared **grid**, whichever route it arrived by, so
 the same scene has one spelling whether it was dragged, set from the console, or
 read from a link — `docs/adr/20260906-a-setting-lands-on-a-grid.md`.
 
-**Preset** — a named, complete settings bundle, loadable from a number key.
-Presets are recorded from exploration rather than designed up front; they are
-starting points, not fixed configurations.
+**Preset** — a named, complete settings bundle, loaded from its row in the
+presets' box or stepped to with the arrow keys. Presets are recorded from
+exploration rather than designed up front; they are starting points, not fixed
+configurations. A preset may name a **preset group**, which the box draws as a
+folder of the presets beside it in the list; not the same thing as a panel's
+group of controls.
 
 **Primary** — the _first_ preset, which is the piece's public face. Three
 surfaces read it and nothing else: the poster captured for the index, the

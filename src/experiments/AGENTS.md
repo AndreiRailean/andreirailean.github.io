@@ -988,7 +988,7 @@ until 2026-10-17, which hid the settings plumbing below in twelve copies, becaus
 read now too.
 
 The class names are the kit's namespace — `.bar`, `.panel`, `.group`, `.row`,
-`.label`, `.value`, `.span`, `.modes`, `.mode`, `.preset`, `.toggle`, `.copy`,
-`.about`, `.play` — and **a setting key must not be able to land in it**. A slider carries
+`.label`, `.value`, `.span`, `.modes`, `.mode`, `.preset`, `.folder`,
+`.folder-items`, `.crumbs`, `.pill`, `.toggle`, `.copy`, `.about`, `.play` — and **a setting key must not be able to land in it**. A slider carries
 its key as `data-key`, not as a class, because Flotsam has a setting called `span`
 and a class of that name pulled the two-handled-track rules onto a plain slider.

@@ -25,7 +25,8 @@ import { PLAYBACK_GROUP } from "@/experiments/kit/speed"
  * **It renders DOM, not appearance.** The class names below are the contract
  * with a piece's own stylesheet: `.bar`, `.panel`, `.group`, `.row`, `.label`,
  * `.value`, `.span`, `.modes`, `.modes.set`, `.mode`, `.mode.glyph`, `.presets`, `.preset`,
- * `.toggle`, `.copy`, `.index`, `.about`, `.play` — plus `data-active` and `data-locked` on a mode.
+ * `.folder`, `.folder-items`, `.crumbs`, `.pill`, `.toggle`, `.copy`, `.index`, `.about`, `.play` —
+ * plus `data-active` and `data-locked` on a mode.
  * A piece that uses a control kind it has no CSS for will render it unstyled and
  * nothing will say so — that has happened here twice now, and
  * `tests/kit.spec.ts` checks the range row's layout, on its fixture, because of
@@ -1329,6 +1330,12 @@ export function createControls<S extends object>(options: Options<S>): Controls<
         target instanceof HTMLTextAreaElement ||
         (target instanceof HTMLElement && target.isContentEditable)
       if (typing) return
+      // **Up and down leave the panel alone.** They scroll it where it overflows,
+      // as starry-night's does, and a focused button there is a setting being
+      // worked, not a preset being stepped from. Measured on #378: down on a
+      // panel button stepped the scene and the panel stopped scrolling.
+      const vertical = event.key === "ArrowUp" || event.key === "ArrowDown"
+      if (vertical && target instanceof Node && panel.contains(target)) return
 
       const wanted = matching + step
       const stepped = presets[Math.min(presets.length - 1, Math.max(0, wanted))]
