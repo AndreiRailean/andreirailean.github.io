@@ -86,6 +86,7 @@ export function boot<S extends object, V extends Verbs, T>(piece: Piece<S, V, T>
     chrome: !isReel(),
     aboutHref: `/experiments/${chrome.slug}/about/`,
     indexHref: "/experiments/",
+    title: chrome.title,
     settings,
     controls: module.CONTROLS as Control<string & keyof S>[],
     groups: chrome.groups,

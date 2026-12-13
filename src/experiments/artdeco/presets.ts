@@ -1762,6 +1762,7 @@ export const PRESETS: Preset<Settings>[] = [
   },
   {
     label: "frame",
+    group: "frames",
     hint: "The construct kept to a band round the edges: four-fold with sides of their own, the middle left empty, lines rebounding off the middle and the screen's edge so they run along the band.",
     settings: {
       fold: "4",
@@ -1845,6 +1846,7 @@ export const PRESETS: Preset<Settings>[] = [
   },
   {
     label: "frame, clear",
+    group: "frames",
     hint: "The frame on a clear backdrop, for laying over a video or a page: only the lines are drawn.",
     settings: {
       fold: "4",
@@ -1928,6 +1930,7 @@ export const PRESETS: Preset<Settings>[] = [
   },
   {
     label: "frame, stepped",
+    group: "frames",
     hint: "The frame ornamented: corners stepped three times, two ziggurat insets on each side, and the middle's edge drawn as a double rule.",
     settings: {
       fold: "4",
@@ -2011,6 +2014,7 @@ export const PRESETS: Preset<Settings>[] = [
   },
   {
     label: "frame, notched",
+    group: "frames",
     hint: "The frame with the band's corners reaching in as quarter discs and one chevron on each side, drawn as a single rule; lines grow into the chevrons.",
     settings: {
       fold: "4",
@@ -2094,6 +2098,7 @@ export const PRESETS: Preset<Settings>[] = [
   },
   {
     label: "frame of progress",
+    group: "frames",
     hint: "Andrei's: a stepped-corner frame on a clear backdrop, four-fold with sides of their own, on the tips pen at 60°, six stems that branch freely and rebound off the middle and the screen's edge.",
     settings: {
       fold: "4",

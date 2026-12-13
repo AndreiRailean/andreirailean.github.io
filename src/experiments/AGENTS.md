@@ -301,10 +301,12 @@ public face and still gives it nothing to inherit from, exactly as above.
 folder** (#375). Write a group's presets together: the box, the arrow keys, a
 swipe and `preset(n)` share the one order the list is written in, so the kit
 makes each run a folder and sorts nothing. Ungrouped presets may sit anywhere
-around the folders, and the primary may lead one.
+around the folders, and the primary may lead one. A folder's name is a heading
+in capitals and the folder does not shut.
 `tests/unit/experiments-presets.test.ts` fails a piece whose group is split. The
 digit keys and the presets' numbers were dropped with it, since Andrei never
-used them.
+used them. The box is headed `Experiments : <title>`, its first half the way
+back to every piece, which had the bottom-left corner until then.
 
 ## Adding a piece
 
@@ -825,7 +827,7 @@ relearn how to leave, or which way the next piece is, in the next room.
   the validator and the URL sync as well as the bar — see `chrome` in
   `kit/controls.ts`.
 - **Headless does not mean keyless.** `chrome: false` skips appending the bar and
-  the panel; the kit's `keydown` listener registers either way, so `c`, `f`, a piece's action shortcuts and `←` / `→` all still work here. That is
+  the panel; the kit's `keydown` listener registers either way, so `c`, `f`, a piece's action shortcuts and the arrows all still work here. That is
   wanted — a tablet with a keyboard gets what the swipe gives — and it stays
   consistent because both paths go through the kit's one `apply()`, and the
   placard and dots read `data-preset` through a mutation observer rather than
@@ -912,7 +914,7 @@ were mistakes about how the chrome _works_, made in a file with no reason to kno
 - **Import it in the page's frontmatter**, so it is a real stylesheet in the
   head rather than something the client script injects.
 - **The keys are the kit's too**: `c` and `Escape` for the panel, `f` for
-  fullscreen, and **`←` / `→` to step through the presets**,
+  fullscreen, and **`↑` / `↓` to step through the presets**, `←` / `→` too,
   clamped at both ends the way the interactive view's swipe is. A piece's own
   `actions` add single letters. The one trap: the arrow guard tests the _focused
   element_, not whether the focus is inside the chrome. Scoping it to the chrome

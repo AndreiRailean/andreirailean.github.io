@@ -41,11 +41,11 @@ for (const layout of LAYOUTS) {
   /**
    * **Where the chrome sits — #223.** Presets down the left, the actions and
    * `adjust` top right with the panel opening beneath them and stopping short
-   * of `about`, which has the bottom-right corner to itself; `all experiments`
-   * bottom left. Held at a short window, where the panel would run over `about`
+   * of `about`, which has the bottom-right corner to itself. The way back to
+   * every piece heads the presets since #375. Held at a short window, where the panel would run over `about`
    * if its height were not capped — at a tall one this passes on any panel.
    */
-  test(`${layout}: the corners are presets, bar and panel, about, and all experiments`, async ({ page }) => {
+  test(`${layout}: the corners are presets, bar and panel, and about`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 420 })
     const experiment = await openKit(page, { layout, idle: false })
     await experiment.api(({ api }) => api.panel(true))
@@ -60,7 +60,6 @@ for (const layout of LAYOUTS) {
     const bar = await box("#ui .bar")
     const panel = await box("#ui .panel")
     const about = await box("#ui > .about")
-    const index = await box("#ui > .index")
     const play = await box("#ui > .play")
 
     expect(presets.x, "the presets are not on the left").toBeLessThan(width / 4)
@@ -75,8 +74,6 @@ for (const layout of LAYOUTS) {
     expect(about.y + about.height, "about is not at the bottom").toBeGreaterThan(height * 0.9)
     expect(panel.y, "the panel is not beneath the bar").toBeGreaterThanOrEqual(bar.y + bar.height - 1)
     expect(panel.y + panel.height, "the panel runs over about").toBeLessThanOrEqual(about.y + 1)
-    expect(index.x, "all experiments is not on the left").toBeLessThan(width / 10)
-    expect(index.y + index.height, "all experiments is not at the bottom").toBeGreaterThan(height * 0.9)
   })
 
   /**
@@ -161,7 +158,7 @@ for (const layout of LAYOUTS) {
  * it must start at the top, and only once the first could not have taken the
  * item that went to it. An item is a preset or a whole folder, since a folder
  * moves as one. The cap is read rather than where the presets happen to end,
- * which clears `all experiments` at most heights even when the cap does not.
+ * which keeps the box inside the window at any height.
  */
 test("the presets fill the left edge before they wrap", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 300 })
@@ -175,7 +172,7 @@ test("the presets fill the left edge before they wrap", async ({ page }) => {
   const rest = boxes.slice(inFirst.length)
   expect(rest.length, "the presets at 300px did not wrap, so this measured nothing").toBeGreaterThan(0)
 
-  const link = await page.locator("#ui > .index").evaluate((element) => element.getBoundingClientRect().top)
+  const bottom = await page.locator("#ui").evaluate((element) => element.getBoundingClientRect().bottom)
   // `max-height` is a calc() getComputedStyle leaves unresolved, so let the box grow to it and read it.
   // The presets wrap at the box's inner edge, its padding and border above the floor.
   const { floor, inner } = await page.locator("#ui .presets").evaluate((element) => {
@@ -186,7 +183,7 @@ test("the presets fill the left edge before they wrap", async ({ page }) => {
     const style = getComputedStyle(column)
     return { floor: limit, inner: limit - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth) }
   })
-  expect(floor, "the presets can run over all experiments").toBeLessThanOrEqual(link)
+  expect(floor, "the presets can run out of the window").toBeLessThanOrEqual(bottom + 1)
   expect(boxes.slice(0, inFirst.length), "the first column is not the leading presets").toEqual(inFirst)
   const last = inFirst.at(-1)!
   expect(
@@ -457,11 +454,13 @@ test("the bar is the actions, copy link and adjust, and the presets are numbered
   await experiment.api(({ api }) => api.panel(true))
   await expect(page.locator("#ui .panel")).toBeVisible()
   await expect(page.locator("#ui .panel .copy")).toHaveCount(0)
-  // The way back to every piece has a corner of its own (Andrei, 2026-10-02).
+  // The note has the corner beside play.
   await expect(page.locator("#ui > .about")).toHaveText("about")
   await expect(page.locator("#ui > .about")).toHaveAttribute("href", "/experiments/kit-fixture/about/")
-  await expect(page.locator("#ui > .index")).toHaveText("all experiments")
-  await expect(page.locator("#ui > .index")).toHaveAttribute("href", "/experiments/")
+  // The way back to every piece heads the presets, before the piece's name (#375).
+  await expect(page.locator("#ui .presets > .crumbs")).toHaveText("Experiments : Kit fixture")
+  await expect(page.locator("#ui .presets > .crumbs .index")).toHaveAttribute("href", "/experiments/")
+  await expect(page.locator("#ui > .index"), "the old corner link is back").toHaveCount(0)
   // Unnumbered since the digits went (#375).
   expect((await page.locator("#ui .presets .preset").allTextContents())[0]).toBe("scene 1")
 })
@@ -527,52 +526,41 @@ test("c opens the panel and Escape closes it", async ({ page }) => {
 
 /**
  * **A group is a folder in the presets' box, and the arrows cross it — #375.**
- * The fixture's last three presets are the group `later`. Stepped from the
- * ninth, since the arrows going in and out of the group is what one order buys,
- * and once with the folder shut, which is when its row has to say so.
+ * The fixture's last three presets are the group `later`. Its name shows in
+ * capitals, as the panel's headings do, and is not a button: folders do not
+ * shut. Stepped from the ninth with up and down, the keys of a vertical list,
+ * since the arrows going in and out of the group is what one order buys.
  */
-test("a group's presets sit in one folder, which shuts, and the arrows step into it", async ({ page }) => {
+test("a group's presets sit in one folder under its name, and up and down step into it", async ({ page }) => {
   const experiment = await openKit(page, { idle: false })
   const folder = page.locator("#ui .presets .folder")
   await expect(folder).toHaveCount(1)
-  await expect(folder.locator(".folder-head")).toHaveText("later")
+  await expect(folder.locator(".group")).toHaveText("later")
+  await expect(folder.locator(".group")).toHaveCSS("text-transform", "uppercase")
+  await expect(folder.locator("button:not(.preset)"), "a folder has a button of its own").toHaveCount(0)
   await expect(folder.locator(".preset")).toHaveText(["scene 10", "scene 11", "scene 12"])
   await expect(page.locator("#ui .presets > .preset")).toHaveCount(9)
 
   await experiment.api(({ api }) => api.preset(9))
   await page.locator("body").click({ position: { x: 5, y: 5 } })
-  await page.keyboard.press("ArrowRight")
-  expect(await shown(page), "the arrow did not step into the group").toBe("9")
-  await page.keyboard.press("ArrowLeft")
-  expect(await shown(page), "the arrow did not step back out").toBe("8")
-
-  await folder.locator(".folder-head").click()
-  await expect(folder.locator(".preset").first()).toBeHidden()
-  await expect(folder.locator(".folder-head")).toHaveAttribute("data-holds", "false")
-  await page.locator("body").click({ position: { x: 5, y: 5 } })
-  await page.keyboard.press("ArrowRight")
-  expect(await shown(page), "a shut folder stopped the arrow").toBe("9")
-  await expect(folder.locator(".folder-head"), "the shut folder hides that it holds the scene").toHaveAttribute(
-    "data-holds",
-    "true",
-  )
-
-  await folder.locator(".folder-head").click()
-  await expect(folder.locator(".preset").first()).toBeVisible()
+  await page.keyboard.press("ArrowDown")
+  expect(await shown(page), "down did not step into the group").toBe("9")
+  await page.keyboard.press("ArrowUp")
+  expect(await shown(page), "up did not step back out").toBe("8")
 })
 
 /**
  * **No digit loads a preset, and no title claims one — #375.** Andrei never used
- * them. A title names the arrows, which do step; the digit is pressed from a
+ * them. A title names up and down, which do step; the digit is pressed from a
  * scene it would have moved, so a digit handler left behind fails.
  */
-test("a digit loads nothing, and every preset's title names only the arrows", async ({ page }) => {
+test("a digit loads nothing, and every preset's title names up and down", async ({ page }) => {
   const experiment = await openKit(page, { idle: false })
   const titles = await page
     .locator("#ui button.preset")
     .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("title") ?? ""))
   expect(titles).toHaveLength(12)
-  for (const title of titles) expect(title).toMatch(/ \(← →\)$/)
+  for (const title of titles) expect(title).toMatch(/ \(↑ ↓\)$/)
 
   await experiment.api(({ api }) => api.preset(1))
   await page.keyboard.press("2")

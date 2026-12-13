@@ -104,7 +104,6 @@ html[data-idle="true"] #ui {
 }
 
 #ui button,
-#ui > .index,
 #ui > .about {
   margin: 0;
   padding: 0.3rem 0.6rem;
@@ -124,7 +123,6 @@ html[data-idle="true"] #ui {
      them on screen, which the page cannot time. */
 }
 
-#ui > .index,
 #ui > .about {
   text-decoration: none;
 }
@@ -174,7 +172,9 @@ html[data-idle="true"] #ui > * {
    box per preset requires too much white space around and forces a rigid
    structure". Still down the left edge until they have to wrap, and then into
    a second column inside the box (#258), which grows to hold it. A folder is
-   one item, so it moves to the next column whole rather than splitting. */
+   one item, so it moves to the next column whole rather than splitting. The
+   bottom-left corner is empty since `Experiments` moved into the header, so
+   the box may run the window's height. */
 #ui .presets {
   top: 0;
   left: 0;
@@ -188,22 +188,34 @@ html[data-idle="true"] #ui > * {
   background: var(--ui-panel, rgb(8 10 18 / 84%));
   border: 1px solid var(--ui-edge, rgb(255 255 255 / 12%));
   border-radius: 0.4rem;
-  /* Short of `all experiments` in the corner beneath, by the same 2.6rem the
-     panel leaves above `about`, less the box's own padding and border. */
-  max-height: calc(100% - 2.6rem - 0.8rem);
+  /* Less the box's own padding and border. */
+  max-height: calc(100% - 0.8rem);
+}
+
+/* `Experiments : Patterns`, the first half the way back to every piece. */
+#ui .presets .crumbs {
+  padding: 0.15rem calc(0.5rem + 1px) 0.4rem;
+  white-space: nowrap;
+}
+
+#ui .presets .crumbs .index {
+  color: var(--ui-label, inherit);
+  text-decoration: none;
+}
+
+#ui .presets .crumbs .index:hover {
+  text-decoration: underline;
 }
 
 /* A row, not a chip: no ground or border until it is pointed at or on screen. */
-#ui .presets .preset,
-#ui .presets .folder-head {
+#ui .presets .preset {
   padding: 0.15rem 0.5rem;
   text-align: left;
   background: transparent;
   border-color: transparent;
 }
 
-#ui .presets .preset:hover,
-#ui .presets .folder-head:hover {
+#ui .presets .preset:hover {
   border-color: var(--ui-edge-hover, rgb(255 255 255 / 30%));
 }
 
@@ -218,34 +230,17 @@ html[data-idle="true"] #ui > * {
   flex-direction: column;
 }
 
-/* The folder's name in the heading colour, after a mark pointing down while
-   open and right while shut, as the panel's boxes have it. */
-#ui .presets .folder-head {
-  color: var(--ui-heading, rgb(255 255 255 / 34%));
-}
-
-#ui .presets .folder-head::before {
-  display: inline-block;
-  width: 1em;
-  content: "▾";
-}
-
-#ui .folder[data-open="false"] > .folder-head::before {
-  content: "▸";
-}
-
-/* Shut over the scene on screen, so a step into it by the arrows still shows. */
-#ui .folder[data-open="false"] > .folder-head[data-holds="true"] {
-  color: inherit;
-  border-color: var(--ui-on-edge, rgb(255 255 255 / 38%));
+/* The folder's name is the kit's group heading, in capitals, lined up with the
+   rows' text, and its presets indented under it. */
+/* The space over a folder is the heading's own, not a margin, so a folder that
+   starts a column lines up with the column beside it. */
+#ui .presets .group {
+  margin-top: 0;
+  padding: 0.5rem calc(0.5rem + 1px) 0.15rem;
 }
 
 #ui .folder-items {
   padding-left: 1em;
-}
-
-#ui .folder[data-open="false"] > .folder-items {
-  display: none;
 }
 
 #ui .bar {
@@ -287,11 +282,6 @@ html[data-idle="true"] #ui > * {
 
 #ui > .play ~ .about {
   right: calc(var(--ui-play, 2.4rem) + 0.35rem);
-}
-
-#ui > .index {
-  left: 0;
-  bottom: 0;
 }
 
 /* **Boxed**: each group a box of its own, stacked down the right edge and

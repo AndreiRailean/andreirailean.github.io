@@ -426,12 +426,13 @@ export type Options<S extends object> = {
   /** Where the written note lives. Omitted, no link is shown. */
   aboutHref?: string
   /**
-   * Where every piece is listed. Omitted, no link is shown. It has the
-   * bottom-left corner, under the presets, because the only way back to the
-   * gallery used to be through the note — and there it fills the last empty
-   * corner and leaves `about` its own.
+   * Where every piece is listed. Omitted, no link is shown. It is the first
+   * half of the header over the presets, `Experiments : <title>` — #375. It had
+   * the bottom-left corner until then.
    */
   indexHref?: string
+  /** The piece's name, the second half of that header. Omitted, the header is the link alone. */
+  title?: string
   /**
    * What the bar offers to copy, in order, one button each, after the piece's
    * actions and before `adjust`.
@@ -545,6 +546,7 @@ export function createControls<S extends object>(options: Options<S>): Controls<
     onChange,
     aboutHref,
     indexHref,
+    title,
     onPause,
   } = options
   const copyActions: CopyAction[] = options.copy ?? [
@@ -676,21 +678,19 @@ export function createControls<S extends object>(options: Options<S>): Controls<
    */
   const presetButtons = presets.map((preset) => {
     const element = button(preset.label, "preset")
-    element.title = `${preset.hint} (← →)`
+    element.title = `${preset.hint} (↑ ↓)`
     element.addEventListener("click", () => apply(fromPreset(preset)))
     return element
   })
 
   /*
    * **One box, and a group is a folder in it** — #375. A heading in a column of
-   * chips read as one more preset, told apart only by its capitals, and a chip
-   * each spent the space around them. Andrei: "perhaps all presets need to be
-   * in one box and grouping presented as a folder-like construct with presets
-   * nested under it". A folder opens and shuts on its own row and starts open.
-   * Shut, it lights while the scene on screen is one of its presets, so the
-   * arrows stepping into it are still seen.
+   * chips read as one more preset, and a chip each spent the space around them.
+   * Andrei: "perhaps all presets need to be in one box and grouping presented
+   * as a folder-like construct with presets nested under it". The folder's name
+   * is a heading in capitals over its presets, indented. It does not shut: "we
+   * don't really need to shut folders".
    */
-  const folderHeads: { head: HTMLButtonElement; from: number; to: number }[] = []
   const presetColumnItems: HTMLElement[] = []
   presets.forEach((preset, index) => {
     if (preset.group === undefined) {
@@ -699,26 +699,42 @@ export function createControls<S extends object>(options: Options<S>): Controls<
     }
     if (preset.group === presets[index - 1]?.group) {
       presetColumnItems.at(-1)!.lastElementChild!.append(presetButtons[index]!)
-      folderHeads.at(-1)!.to = index
       return
     }
     const folder = document.createElement("div")
     folder.className = "folder"
-    folder.dataset.open = "true"
-    const head = button(preset.group, "folder-head")
-    head.setAttribute("aria-expanded", "true")
-    head.addEventListener("click", () => {
-      const open = folder.dataset.open !== "true"
-      folder.dataset.open = String(open)
-      head.setAttribute("aria-expanded", String(open))
-    })
+    const heading = document.createElement("div")
+    heading.className = "group"
+    heading.textContent = preset.group
     const items = document.createElement("div")
     items.className = "folder-items"
     items.append(presetButtons[index]!)
-    folder.append(head, items)
+    folder.append(heading, items)
     presetColumnItems.push(folder)
-    folderHeads.push({ head, from: index, to: index })
   })
+
+  /*
+   * **The piece's name heads the box, under the way back to every piece** —
+   * #375. Andrei: "there's no mention of it anywhere on page. could maybe do it
+   * as Experiments : Patterns with first part linking up so we can remove 'all
+   * experiments' from the bottom". So the link that had the bottom-left corner
+   * is this header's first half now, and the corner is empty.
+   */
+  if (title || indexHref) {
+    const header = document.createElement("div")
+    header.className = "crumbs"
+    if (indexHref) {
+      const index = document.createElement("a")
+      index.className = "index"
+      index.href = indexHref
+      index.textContent = "Experiments"
+      index.title = "Every piece in the gallery"
+      header.append(index)
+    }
+    if (indexHref && title) header.append(" : ")
+    if (title) header.append(title)
+    presetColumnItems.unshift(header)
+  }
 
   const actionButtons = actions.map((action) => {
     const element = button(action.label, action.label)
@@ -747,17 +763,6 @@ export function createControls<S extends object>(options: Options<S>): Controls<
   presetColumn.append(...presetColumnItems)
   bar.append(...actionButtons, ...copyButtons, settingsToggle)
 
-  // The gallery's two links, one corner each: the way back to every piece
-  // bottom left, beneath the presets, and the placard bottom right. Present
-  // when you look for them, gone while you watch.
-  if (indexHref) {
-    const index = document.createElement("a")
-    index.className = "index"
-    index.href = indexHref
-    index.textContent = "all experiments"
-    index.title = "Every piece in the gallery"
-    if (chrome) root.append(index)
-  }
   /**
    * Play and pause, bottom right, the way a video player has it (Andrei,
    * 2026-10-18: "the youtube way"). The icon shows what a press will do, so a
@@ -1173,7 +1178,6 @@ export function createControls<S extends object>(options: Options<S>): Controls<
     presetButtons.forEach((element, index) => {
       element.dataset.active = String(index === matching)
     })
-    for (const { head, from, to } of folderHeads) head.dataset.holds = String(matching >= from && matching <= to)
 
     /*
      * Which preset is on screen, published on `<html>` beside the idle state.
@@ -1281,7 +1285,9 @@ export function createControls<S extends object>(options: Options<S>): Controls<
     }
 
     /*
-     * Left and right step through the presets, the way a swipe does on a phone.
+     * Up and down step through the presets, the way the list runs, and left and
+     * right do too, the way a swipe does on a phone. Andrei, #375: "left-right
+     * feels foreign on a vertical list". Down and right go to the next.
      *
      * Stepping is how a scene gets *compared* to the one beside it, and since
      * #375 it is the only key that moves between presets: the digits went.
@@ -1303,7 +1309,8 @@ export function createControls<S extends object>(options: Options<S>): Controls<
      * either direction lands on the primary — there is no position to step from,
      * and the primary is the piece's public face.
      */
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key]
+    if (step !== undefined) {
       const target = event.target
       const typing =
         target instanceof HTMLInputElement ||
@@ -1312,7 +1319,7 @@ export function createControls<S extends object>(options: Options<S>): Controls<
         (target instanceof HTMLElement && target.isContentEditable)
       if (typing) return
 
-      const wanted = matching + (event.key === "ArrowRight" ? 1 : -1)
+      const wanted = matching + step
       const stepped = presets[Math.min(presets.length - 1, Math.max(0, wanted))]
       if (stepped) {
         event.preventDefault()
