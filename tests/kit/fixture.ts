@@ -14,7 +14,7 @@
  * as icons, a toggle, a set with a floor,
  * a line of text, a governed group, an action with a shortcut, a reroll, an
  * escape hatch and a theme — and twelve presets, the last three of them a
- * group so the column draws a heading. Every value here is chosen for what it makes testable
+ * group so the presets' box draws a folder. Every value here is chosen for what it makes testable
  * rather than for what it draws, which is a filled rectangle.
  *
  * **It is never published.** Nothing under `src/pages/` renders it and the site

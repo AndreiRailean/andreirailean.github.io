@@ -297,13 +297,13 @@ _primary_, and `tests/unit/experiments-presets.test.ts` for the mechanical half.
 What does _not_ follow is inheritance: being first makes a preset the piece's
 public face and still gives it nothing to inherit from, exactly as above.
 
-**A preset can name a `group`, and the column puts a heading over each one**
-(#375). Write a group's presets together, after every ungrouped one: the column,
-the arrow keys, a swipe and `preset(n)` share the one order the list is written
-in, so the kit draws a heading where a run starts and sorts nothing.
-`tests/unit/experiments-presets.test.ts` fails a piece whose list breaks either
-rule. That makes order a choice again only for the primary and the groups. The
-digit keys and the column's numbers were dropped with it, since Andrei never
+**A preset can name a `group`, and the presets' box shows each group as a
+folder** (#375). Write a group's presets together: the box, the arrow keys, a
+swipe and `preset(n)` share the one order the list is written in, so the kit
+makes each run a folder and sorts nothing. Ungrouped presets may sit anywhere
+around the folders, and the primary may lead one.
+`tests/unit/experiments-presets.test.ts` fails a piece whose group is split. The
+digit keys and the presets' numbers were dropped with it, since Andrei never
 used them.
 
 ## Adding a piece

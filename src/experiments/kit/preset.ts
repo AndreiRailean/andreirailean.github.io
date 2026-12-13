@@ -43,28 +43,27 @@ export function presetWithSeed<S>(preset: Preset<S>, seed: number): S {
  * Why a piece's presets cannot be drawn in groups as listed, or null if they
  * can — #375.
  *
- * **One order serves everything.** The column draws the presets in the order
- * they are listed, the arrow keys and a swipe step through that order, and
+ * **One order serves everything.** The box draws the presets in the order they
+ * are listed, the arrow keys and a swipe step through that order, and
  * `[data-preset]` and `preset(n)` count in it. So a group is not something the
- * kit sorts into place: it is a run the list already holds. The kit puts a
- * heading over each run, and a group split in two would get two headings and
- * leave the arrows wandering in and out of it.
+ * kit sorts into place: it is a run the list already holds, and the kit makes
+ * each run a folder. A group split in two would be two folders of one name,
+ * with the arrows wandering in and out between them.
  *
- * **The ungrouped presets come first**, the primary among them. A heading has no
- * end, so an ungrouped preset after a group would sit under that group's
- * heading as though it were one of them.
+ * Ungrouped presets may come before, between or after the folders, since a
+ * folder is a box of its own and nothing after it reads as inside it. So the
+ * primary can lead a folder of its own variants, artdeco's `construct` being
+ * the case that asked.
  */
 export function presetGroupFault(presets: readonly { label: string; group?: string }[]): string | null {
-  const closed = new Set<string>()
+  const ended = new Set<string>()
   let current: string | undefined
   for (const { label, group } of presets) {
     if (group === current) continue
-    if (group === undefined)
-      return `${JSON.stringify(label)} has no group but comes after the group ${JSON.stringify(current)}; ungrouped presets go first.`
-    if (closed.has(group))
-      return `${JSON.stringify(label)} is in the group ${JSON.stringify(group)}, which ended earlier; a group's presets go together.`
-    if (current !== undefined) closed.add(current)
+    if (current !== undefined) ended.add(current)
     current = group
+    if (group !== undefined && ended.has(group))
+      return `${JSON.stringify(label)} is in the group ${JSON.stringify(group)}, which ended earlier; a group's presets go together.`
   }
   return null
 }

@@ -108,24 +108,21 @@ it("finds pieces whose landing rolls a seed, so the fresh-arrangement check is n
 })
 
 /**
- * The rule the column's headings need, run on lists no piece holds, so the
- * per-piece check below has been seen to fail — #375.
+ * The rule the folders need, run on lists no piece holds, so the per-piece
+ * check below has been seen to fail — #375.
  */
 describe("presetGroupFault", () => {
   const list = (...groups: (string | undefined)[]) => groups.map((group, index) => ({ label: `p${index}`, group }))
 
-  it("passes a list with no groups, ungrouped presets then runs, and every preset grouped", () => {
+  it("passes no groups, runs with ungrouped presets around them, and a primary leading a group", () => {
     expect(presetGroupFault(list(undefined, undefined))).toBeNull()
     expect(presetGroupFault(list(undefined, "a", "a", "b"))).toBeNull()
-    expect(presetGroupFault(list("a", "b", "b"))).toBeNull()
+    expect(presetGroupFault(list("a", "a", undefined, "b", undefined))).toBeNull()
   })
 
-  it("fails an ungrouped preset after a group, which would sit under its heading", () => {
-    expect(presetGroupFault(list(undefined, "a", undefined))).toMatch(/"p2" has no group/)
-  })
-
-  it("fails a group split in two, which would get two headings", () => {
+  it("fails a group split in two, which would be two folders of one name", () => {
     expect(presetGroupFault(list(undefined, "a", "b", "a"))).toMatch(/"p3" is in the group "a"/)
+    expect(presetGroupFault(list("a", undefined, "a"))).toMatch(/"p2" is in the group "a"/)
   })
 })
 
@@ -148,7 +145,7 @@ describe.each(slugs)("%s", (slug) => {
     ).toBeGreaterThan(0)
   })
 
-  it("writes each group's presets together, after the ungrouped ones", async () => {
+  it("writes each group's presets together", async () => {
     const { PRESETS } = await settingsModule(slug)
     expect(presetGroupFault(PRESETS ?? []), `${slug}/presets.ts`).toBeNull()
   })

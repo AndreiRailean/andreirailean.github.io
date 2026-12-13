@@ -117,6 +117,7 @@ const KIT_SELECTORS = [
   ".mode",
   ".span",
   ".preset",
+  ".folder",
   ".copy",
   ".index",
   'input[type="range"]',

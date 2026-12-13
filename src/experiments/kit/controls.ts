@@ -311,11 +311,11 @@ export function valueAtPosition(track: Track, position: number): number {
 export type PresetSettings<S> = S extends { seed: number } ? Omit<S, "seed"> & { seed: number | typeof ROLL } : S
 
 /**
- * `group` gathers presets under a heading in the column — #375. Patterns' still
+ * `group` gathers presets into a folder in the presets' box — #375. Patterns' still
  * fabrics: "say burba.fabric and plaid.fabric would both be grouped as fabrics".
  * A field rather than a part of the label, because the label is the name shown
  * and the name `experiment.preset()` takes. One group each rather than tags,
- * because a preset sits in one place in the one order the column, the arrows
+ * because a preset sits in one place in the one order the box, the arrows
  * and a swipe share; `presetGroupFault` says what that order must hold.
  */
 export type Preset<S> = { label: string; hint: string; group?: string; settings: PresetSettings<S> }
@@ -681,13 +681,43 @@ export function createControls<S extends object>(options: Options<S>): Controls<
     return element
   })
 
-  /** A heading over each group's run, in the column's flow. */
-  const presetColumnItems = presets.flatMap((preset, index) => {
-    if (preset.group === undefined || preset.group === presets[index - 1]?.group) return [presetButtons[index]!]
-    const heading = document.createElement("div")
-    heading.className = "group"
-    heading.textContent = preset.group
-    return [heading, presetButtons[index]!]
+  /*
+   * **One box, and a group is a folder in it** — #375. A heading in a column of
+   * chips read as one more preset, told apart only by its capitals, and a chip
+   * each spent the space around them. Andrei: "perhaps all presets need to be
+   * in one box and grouping presented as a folder-like construct with presets
+   * nested under it". A folder opens and shuts on its own row and starts open.
+   * Shut, it lights while the scene on screen is one of its presets, so the
+   * arrows stepping into it are still seen.
+   */
+  const folderHeads: { head: HTMLButtonElement; from: number; to: number }[] = []
+  const presetColumnItems: HTMLElement[] = []
+  presets.forEach((preset, index) => {
+    if (preset.group === undefined) {
+      presetColumnItems.push(presetButtons[index]!)
+      return
+    }
+    if (preset.group === presets[index - 1]?.group) {
+      presetColumnItems.at(-1)!.lastElementChild!.append(presetButtons[index]!)
+      folderHeads.at(-1)!.to = index
+      return
+    }
+    const folder = document.createElement("div")
+    folder.className = "folder"
+    folder.dataset.open = "true"
+    const head = button(preset.group, "folder-head")
+    head.setAttribute("aria-expanded", "true")
+    head.addEventListener("click", () => {
+      const open = folder.dataset.open !== "true"
+      folder.dataset.open = String(open)
+      head.setAttribute("aria-expanded", String(open))
+    })
+    const items = document.createElement("div")
+    items.className = "folder-items"
+    items.append(presetButtons[index]!)
+    folder.append(head, items)
+    presetColumnItems.push(folder)
+    folderHeads.push({ head, from: index, to: index })
   })
 
   const actionButtons = actions.map((action) => {
@@ -1143,6 +1173,7 @@ export function createControls<S extends object>(options: Options<S>): Controls<
     presetButtons.forEach((element, index) => {
       element.dataset.active = String(index === matching)
     })
+    for (const { head, from, to } of folderHeads) head.dataset.holds = String(matching >= from && matching <= to)
 
     /*
      * Which preset is on screen, published on `<html>` beside the idle state.

@@ -156,40 +156,43 @@ for (const layout of LAYOUTS) {
 }
 
 /**
- * **The presets run down the left edge until they have to wrap** (Andrei, #258).
- * At a short window twelve presets need a second column: it must start at the
- * top, and only once the first could not have taken one more. The cap is read
- * rather than where the presets happen to end, which clears `all experiments`
- * at most heights even when the cap does not.
+ * **The presets run down the left edge until they have to wrap** (Andrei, #258),
+ * inside their one box since #375. At a short window they need a second column:
+ * it must start at the top, and only once the first could not have taken the
+ * item that went to it. An item is a preset or a whole folder, since a folder
+ * moves as one. The cap is read rather than where the presets happen to end,
+ * which clears `all experiments` at most heights even when the cap does not.
  */
 test("the presets fill the left edge before they wrap", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 420 })
+  await page.setViewportSize({ width: 1280, height: 300 })
   await openKit(page, { idle: false })
+  await expect(page.locator("#ui .presets .preset")).toHaveCount(12)
   const boxes = await page
-    .locator("#ui .presets .preset")
+    .locator("#ui .presets > *")
     .evaluateAll((all) => all.map((element) => element.getBoundingClientRect().toJSON() as DOMRect))
-  expect(boxes).toHaveLength(12)
   const first = boxes[0]!
   const inFirst = boxes.filter((box) => Math.abs(box.x - first.x) < 1)
   const rest = boxes.slice(inFirst.length)
-  expect(rest.length, "twelve presets at 420px did not wrap, so this measured nothing").toBeGreaterThan(0)
+  expect(rest.length, "the presets at 300px did not wrap, so this measured nothing").toBeGreaterThan(0)
 
   const link = await page.locator("#ui > .index").evaluate((element) => element.getBoundingClientRect().top)
-  // `max-height` is a calc() getComputedStyle leaves unresolved, so let the column grow to it and read it.
-  const floor = await page.locator("#ui .presets").evaluate((element) => {
+  // `max-height` is a calc() getComputedStyle leaves unresolved, so let the box grow to it and read it.
+  // The presets wrap at the box's inner edge, its padding and border above the floor.
+  const { floor, inner } = await page.locator("#ui .presets").evaluate((element) => {
     const column = element as HTMLElement
     column.style.height = "100vh"
     const limit = column.getBoundingClientRect().bottom
     column.style.height = ""
-    return limit
+    const style = getComputedStyle(column)
+    return { floor: limit, inner: limit - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth) }
   })
   expect(floor, "the presets can run over all experiments").toBeLessThanOrEqual(link)
   expect(boxes.slice(0, inFirst.length), "the first column is not the leading presets").toEqual(inFirst)
   const last = inFirst.at(-1)!
   expect(
-    last.bottom + (last.y - (inFirst.at(-2) ?? first).bottom) + last.height,
-    "a second column started while the first had room for another preset",
-  ).toBeGreaterThan(floor)
+    last.bottom + (last.y - (inFirst.at(-2) ?? first).bottom) + rest[0]!.height,
+    "a second column started while the first had room for what went to it",
+  ).toBeGreaterThan(inner)
   expect(rest[0]!.x, "the second column is not to the right of the first").toBeGreaterThan(first.x + 1)
   expect(rest[0]!.y, "the second column does not start at the top").toBeCloseTo(first.y, 0)
 })
@@ -523,23 +526,18 @@ test("c opens the panel and Escape closes it", async ({ page }) => {
 })
 
 /**
- * **A group's run gets one heading, and the arrows cross it — #375.** The
- * fixture's last three presets are the group `later`. Stepped from the ninth,
- * since the arrows going in and out of the group is what one order buys.
+ * **A group is a folder in the presets' box, and the arrows cross it — #375.**
+ * The fixture's last three presets are the group `later`. Stepped from the
+ * ninth, since the arrows going in and out of the group is what one order buys,
+ * and once with the folder shut, which is when its row has to say so.
  */
-test("a group's presets sit under one heading, and the arrows step into it in the order drawn", async ({ page }) => {
+test("a group's presets sit in one folder, which shuts, and the arrows step into it", async ({ page }) => {
   const experiment = await openKit(page, { idle: false })
-  const column = await page
-    .locator("#ui .presets > *")
-    .evaluateAll((items) => items.map((item) => `${item.className}:${item.textContent}`))
-  expect(column.slice(8)).toEqual([
-    "preset:scene 9",
-    "group:later",
-    "preset:scene 10",
-    "preset:scene 11",
-    "preset:scene 12",
-  ])
-  expect(column.filter((item) => item.startsWith("group:"))).toHaveLength(1)
+  const folder = page.locator("#ui .presets .folder")
+  await expect(folder).toHaveCount(1)
+  await expect(folder.locator(".folder-head")).toHaveText("later")
+  await expect(folder.locator(".preset")).toHaveText(["scene 10", "scene 11", "scene 12"])
+  await expect(page.locator("#ui .presets > .preset")).toHaveCount(9)
 
   await experiment.api(({ api }) => api.preset(9))
   await page.locator("body").click({ position: { x: 5, y: 5 } })
@@ -547,6 +545,20 @@ test("a group's presets sit under one heading, and the arrows step into it in th
   expect(await shown(page), "the arrow did not step into the group").toBe("9")
   await page.keyboard.press("ArrowLeft")
   expect(await shown(page), "the arrow did not step back out").toBe("8")
+
+  await folder.locator(".folder-head").click()
+  await expect(folder.locator(".preset").first()).toBeHidden()
+  await expect(folder.locator(".folder-head")).toHaveAttribute("data-holds", "false")
+  await page.locator("body").click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press("ArrowRight")
+  expect(await shown(page), "a shut folder stopped the arrow").toBe("9")
+  await expect(folder.locator(".folder-head"), "the shut folder hides that it holds the scene").toHaveAttribute(
+    "data-holds",
+    "true",
+  )
+
+  await folder.locator(".folder-head").click()
+  await expect(folder.locator(".preset").first()).toBeVisible()
 })
 
 /**
