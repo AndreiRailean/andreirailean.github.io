@@ -303,7 +303,11 @@ swipe and `preset(n)` share the one order the list is written in, so the kit
 makes each run a folder and sorts nothing. Ungrouped presets may sit anywhere
 around the folders, and the primary may lead one. A folder's name is a heading
 in capitals and the folder does not shut.
-`tests/unit/experiments-presets.test.ts` fails a piece whose group is split. The
+`tests/unit/experiments-presets.test.ts` fails a piece whose group is split or
+whose group name is empty; capitals and spaces at the ends do not make a name a
+different group. **One group per preset**: more than one would need a
+different box, a filter rather than a tree —
+`docs/adr/20261213-a-preset-has-one-group.md`. The
 digit keys and the presets' numbers were dropped with it, since Andrei never
 used them. The box is titled `Presets`, and over it a header of its own reads
 `EXPERIMENTS` in the home page's title face, linking to every piece (it had the
