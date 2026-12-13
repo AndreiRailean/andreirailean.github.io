@@ -192,6 +192,16 @@ html[data-idle="true"] #ui > * {
   text-align: left;
 }
 
+/* A group's heading in the column (#375), on the panel's ground: the heading
+   colour is pitched for that ground, and the column has none of its own, so on
+   patterns' white it all but vanished. Padded like a button, so it lines up. */
+#ui .presets .group {
+  margin-top: 0;
+  padding: 0.3rem 0.6rem;
+  background: var(--ui-panel, rgb(8 10 18 / 84%));
+  border-radius: 0.3rem;
+}
+
 #ui .bar {
   top: 0;
   right: 0;
