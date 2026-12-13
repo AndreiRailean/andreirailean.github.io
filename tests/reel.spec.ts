@@ -226,21 +226,33 @@ test("swiping across moves through the scenes, and back", async ({ page }) => {
 
 test("neither end of the scenes wraps", async ({ page }) => {
   /*
-   * **The only test here whose cost grows with the section**, so the only one
-   * given its own budget rather than the suite's.
-   *
-   * It walks every scene of the widest piece, and a gesture costs about two
-   * seconds however few mouse steps it is given, so this is linear in preset
-   * count: 32.6s at eight scenes against a default of 60. The split above got it
-   * off the edge for now and would put it straight back the day a piece reaches
-   * a dozen scenes — a limit that has to be re-earned as the work grows is the
-   * kind that fails on someone else's branch.
+   * **Walked on the wall's piece with the fewest scenes, not its first.** It
+   * walks every scene of one piece at about two seconds a swipe, so its cost is
+   * that piece's preset count. It used to take the first piece on the wall,
+   * which is whichever was touched last: patterns went first on 2026-12-12 with
+   * 27 presets and the walk ran past its 120 s budget on CI on every push to
+   * main after. The claim is that every step across works and the last one does
+   * nothing, which any piece with two scenes or more shows; the smallest keeps
+   * the cost from growing with whichever piece grew last.
    */
   test.setTimeout(120_000)
 
   const slugs = await wall(page)
-  const experiment = await openExperiment<ReelApi>(page, slugs[0], { query: { reel: "1" }, idle: false })
+  const counts = await Promise.all(
+    slugs.map(
+      async (slug) =>
+        ((await import(`../src/experiments/${slug}/presets.ts`)) as { PRESETS: unknown[] }).PRESETS.length,
+    ),
+  )
+  const walkable = slugs.map((slug, index) => ({ slug, count: counts[index]! })).filter(({ count }) => count > 1)
+  expect(walkable.length, "no piece on the wall has two scenes to walk").toBeGreaterThan(0)
+  const { slug } = walkable.reduce((least, next) => (next.count < least.count ? next : least))
+
+  const experiment = await openExperiment<ReelApi>(page, slug, { query: { reel: "1" }, idle: false })
   const names = await experiment.api(({ api }) => api.presets())
+  expect(names.length, `${slug} has a different number of scenes than its presets.ts`).toBe(
+    walkable.find((piece) => piece.slug === slug)!.count,
+  )
 
   // The primary has nothing before it. Neither axis wraps: the collection has a
   // top and a bottom, and the way out is the X.
