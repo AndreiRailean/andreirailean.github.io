@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { optsOutOf, optsOutOfFile } from "./opt-out.ts"
 import { pieces } from "../support/pieces.ts"
 import { ROLL, sceneFromPreset } from "../../src/experiments/piece.ts"
+import { presetGroupFault } from "../../src/experiments/kit/preset.ts"
 
 /**
  * Whether every preset still carries a hue the presentation surfaces can use.
@@ -63,7 +64,7 @@ const OPT_OUT_HUE = "kit-opt-out(hue):"
 
 const slugs = [...pieces]
 
-type Preset = { label: string; settings: Record<string, unknown> }
+type Preset = { label: string; group?: string; settings: Record<string, unknown> }
 
 /**
  * Loaded by relative path rather than through the `@/` alias.
@@ -106,6 +107,25 @@ it("finds pieces whose landing rolls a seed, so the fresh-arrangement check is n
   expect(rolling.length).toBeGreaterThan(0)
 })
 
+/**
+ * The rule the folders need, run on lists no piece holds, so the per-piece
+ * check below has been seen to fail — #375.
+ */
+describe("presetGroupFault", () => {
+  const list = (...groups: (string | undefined)[]) => groups.map((group, index) => ({ label: `p${index}`, group }))
+
+  it("passes no groups, runs with ungrouped presets around them, and a primary leading a group", () => {
+    expect(presetGroupFault(list(undefined, undefined))).toBeNull()
+    expect(presetGroupFault(list(undefined, "a", "a", "b"))).toBeNull()
+    expect(presetGroupFault(list("a", "a", undefined, "b", undefined))).toBeNull()
+  })
+
+  it("fails a group split in two, which would be two folders of one name", () => {
+    expect(presetGroupFault(list(undefined, "a", "b", "a"))).toMatch(/"p3" is in the group "a"/)
+    expect(presetGroupFault(list("a", undefined, "a"))).toMatch(/"p2" is in the group "a"/)
+  })
+})
+
 describe.each(slugs)("%s", (slug) => {
   // Where a preset opt-out is written: beside the presets it excuses.
   const source = readFileSync(`${EXPERIMENTS}/${slug}/presets.ts`, "utf8")
@@ -123,6 +143,11 @@ describe.each(slugs)("%s", (slug) => {
       `${slug} has no presets, so there is nothing for the index poster or the note to render. ` +
         `Or say why not with a "${OPT_OUT_PRIMARY} <reason>" comment in presets.ts.`,
     ).toBeGreaterThan(0)
+  })
+
+  it("writes each group's presets together", async () => {
+    const { PRESETS } = await settingsModule(slug)
+    expect(presetGroupFault(PRESETS ?? []), `${slug}/presets.ts`).toBeNull()
   })
 
   /**

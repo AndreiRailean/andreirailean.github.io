@@ -297,6 +297,18 @@ _primary_, and `tests/unit/experiments-presets.test.ts` for the mechanical half.
 What does _not_ follow is inheritance: being first makes a preset the piece's
 public face and still gives it nothing to inherit from, exactly as above.
 
+**A preset can name a `group`, and the presets' box shows each group as a
+folder** (#375). Write a group's presets together: the box, the arrow keys, a
+swipe and `preset(n)` share the one order the list is written in, so the kit
+makes each run a folder and sorts nothing. Ungrouped presets may sit anywhere
+around the folders, and the primary may lead one. A folder's name is a heading
+in capitals and the folder does not shut.
+`tests/unit/experiments-presets.test.ts` fails a piece whose group is split. The
+digit keys and the presets' numbers were dropped with it, since Andrei never
+used them. The box is titled `Presets`, and over it a header of its own reads
+`EXPERIMENTS` in the home page's title face, linking to every piece (it had the
+bottom-left corner until then), then the piece's title as a pill.
+
 ## Adding a piece
 
 Two places outside the experiment's own folder know a slug, and both fail
@@ -816,8 +828,7 @@ relearn how to leave, or which way the next piece is, in the next room.
   the validator and the URL sync as well as the bar — see `chrome` in
   `kit/controls.ts`.
 - **Headless does not mean keyless.** `chrome: false` skips appending the bar and
-  the panel; the kit's `keydown` listener registers either way, so the digits,
-  `c`, `f`, a piece's action shortcuts and `←` / `→` all still work here. That is
+  the panel; the kit's `keydown` listener registers either way, so `c`, `f`, a piece's action shortcuts and the arrows all still work here. That is
   wanted — a tablet with a keyboard gets what the swipe gives — and it stays
   consistent because both paths go through the kit's one `apply()`, and the
   placard and dots read `data-preset` through a mutation observer rather than
@@ -904,7 +915,7 @@ were mistakes about how the chrome _works_, made in a file with no reason to kno
 - **Import it in the page's frontmatter**, so it is a real stylesheet in the
   head rather than something the client script injects.
 - **The keys are the kit's too**: `c` and `Escape` for the panel, `f` for
-  fullscreen, a digit for that preset, and **`←` / `→` to step through them**,
+  fullscreen, and **`↑` / `↓` to step through the presets**, `←` / `→` too,
   clamped at both ends the way the interactive view's swipe is. A piece's own
   `actions` add single letters. The one trap: the arrow guard tests the _focused
   element_, not whether the focus is inside the chrome. Scoping it to the chrome
@@ -977,7 +988,7 @@ until 2026-10-17, which hid the settings plumbing below in twelve copies, becaus
 read now too.
 
 The class names are the kit's namespace — `.bar`, `.panel`, `.group`, `.row`,
-`.label`, `.value`, `.span`, `.modes`, `.mode`, `.preset`, `.toggle`, `.copy`,
-`.about`, `.play` — and **a setting key must not be able to land in it**. A slider carries
+`.label`, `.value`, `.span`, `.modes`, `.mode`, `.preset`, `.folder`,
+`.folder-items`, `.crumbs`, `.pill`, `.toggle`, `.copy`, `.about`, `.play` — and **a setting key must not be able to land in it**. A slider carries
 its key as `data-key`, not as a class, because Flotsam has a setting called `span`
 and a class of that name pulled the two-handled-track rules onto a plain slider.

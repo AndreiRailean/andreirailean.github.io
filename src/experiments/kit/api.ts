@@ -82,7 +82,7 @@ export type BaseApi<S> = {
   set: (patch: Partial<S>) => S
   /** Load a preset by 1-based number or by name. */
   preset: (which: number | string) => S
-  /** Preset names, in keyboard order. */
+  /** Preset names, in the order the column draws them and the arrows step. */
   presets: () => string[]
   /** Open or close the settings panel; omit to toggle. Returns the new state. */
   panel: (open?: boolean) => boolean
@@ -202,7 +202,7 @@ export type BaseApiOptions<S> = {
   controls: Controls<S>
   wakeLock: WakeLock
   scene: Holdable
-  /** The piece's presets, in keyboard order. Named in errors, so order matters. */
+  /** The piece's presets, in the column's order. Named in errors, so order matters. */
   presets: Preset<S>[]
   /**
    * The piece's one validator, the same function `createControls` was given.

@@ -13,8 +13,8 @@
  * bound pair, a choice in a row, one stacked, one as a dropdown and one drawn
  * as icons, a toggle, a set with a floor,
  * a line of text, a governed group, an action with a shortcut, a reroll, an
- * escape hatch and a theme — and twelve presets, so that both sides of the
- * nine-key limit exist. Every value here is chosen for what it makes testable
+ * escape hatch and a theme — and twelve presets, the fourth to sixth a group
+ * so the presets' box draws a folder with presets on both sides of it. Every value here is chosen for what it makes testable
  * rather than for what it draws, which is a filled rectangle.
  *
  * **It is never published.** Nothing under `src/pages/` renders it and the site
@@ -304,12 +304,11 @@ export function reroll(settings: Settings, seed?: number): Settings {
   return { ...settings, seed: seed ?? (settings.seed % 999_999) + 1 }
 }
 
-/** The fixture preset that rolls its seed: the last, which has no digit key. */
+/** The fixture preset that rolls its seed: the last. */
 export const ROLLED = 11
 
 /**
- * Twelve, so the tenth to twelfth have no digit and the titles must say so.
- * Each differs from its neighbours in `amount`, every one of them on the grid,
+ * Twelve, the fourth to sixth in the group `middle` (#375). Each differs from its neighbours in `amount`, every one of them on the grid,
  * and the layer is on in every third so a governed group has a scene that uses
  * it. **No preset holds `amount: 9`**, which is how a test reaches a scene that
  * is nobody's preset without searching for one.
@@ -328,6 +327,7 @@ export const PRESETS: Preset<Settings>[] = Array.from({ length: 12 }, (_, index)
   return {
     label: `scene ${index + 1}`,
     hint: `Synthetic scene ${index + 1}.`,
+    ...(index >= 3 && index <= 5 ? { group: "middle" } : {}),
     settings: index === ROLLED ? { ...settings, seed: ROLL } : settings,
   }
 })

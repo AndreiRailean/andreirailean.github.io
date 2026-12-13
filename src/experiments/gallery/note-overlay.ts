@@ -20,8 +20,8 @@
  * right way out; otherwise the address is rewritten in place. A flag in a
  * variable would be wrong after a reload, or after Forward lands on the note.
  *
- * **While it is open the piece hears no keys.** The kit's digits, arrows and
- * `c` would otherwise change the scene under the text, and arrows and Space are
+ * **While it is open the piece hears no keys.** The kit's arrows and `c`
+ * would otherwise change the scene under the text, and arrows and Space are
  * how the note scrolls. Stopped at the window in the capture phase, which runs
  * before the kit's own listener; the default action is left alone so scrolling
  * still works. Escape closes.

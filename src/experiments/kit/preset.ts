@@ -38,3 +38,32 @@ export function presetAsWritten<S>(normalize: (patch: S) => S, preset: Preset<S>
 export function presetWithSeed<S>(preset: Preset<S>, seed: number): S {
   return { ...preset.settings, ...(rollsSeed(preset) ? { seed } : {}) } as S
 }
+
+/**
+ * Why a piece's presets cannot be drawn in groups as listed, or null if they
+ * can — #375.
+ *
+ * **One order serves everything.** The box draws the presets in the order they
+ * are listed, the arrow keys and a swipe step through that order, and
+ * `[data-preset]` and `preset(n)` count in it. So a group is not something the
+ * kit sorts into place: it is a run the list already holds, and the kit makes
+ * each run a folder. A group split in two would be two folders of one name,
+ * with the arrows wandering in and out between them.
+ *
+ * Ungrouped presets may come before, between or after the folders, since a
+ * folder is a box of its own and nothing after it reads as inside it. So the
+ * primary can lead a folder of its own variants, artdeco's `construct` being
+ * the case that asked.
+ */
+export function presetGroupFault(presets: readonly { label: string; group?: string }[]): string | null {
+  const ended = new Set<string>()
+  let current: string | undefined
+  for (const { label, group } of presets) {
+    if (group === current) continue
+    if (current !== undefined) ended.add(current)
+    current = group
+    if (group !== undefined && ended.has(group))
+      return `${JSON.stringify(label)} is in the group ${JSON.stringify(group)}, which ended earlier; a group's presets go together.`
+  }
+  return null
+}

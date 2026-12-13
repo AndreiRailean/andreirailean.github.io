@@ -104,7 +104,6 @@ html[data-idle="true"] #ui {
 }
 
 #ui button,
-#ui > .index,
 #ui > .about {
   margin: 0;
   padding: 0.3rem 0.6rem;
@@ -124,7 +123,6 @@ html[data-idle="true"] #ui {
      them on screen, which the page cannot time. */
 }
 
-#ui > .index,
 #ui > .about {
   text-decoration: none;
 }
@@ -170,26 +168,114 @@ html[data-idle="true"] #ui > * {
   pointer-events: none;
 }
 
-/* Down the left edge for as long as there is height, and only then a second
-   column (Andrei, #258: "presets run the left side until they have to wrap").
-   It was columns of five from #223, which put crowd's 23 in five columns
-   reaching 793px across, under the boxes of any screen below 1600. */
+/* **One box, a row per preset, a group a folder in it** (#375). Andrei: "one
+   box per preset requires too much white space around and forces a rigid
+   structure". Still down the left edge until they have to wrap, and then into
+   a second column inside the box (#258), which grows to hold it. A folder is
+   one item, so it moves to the next column whole rather than splitting. It
+   starts under the header, 2.6rem and a gap, and since the bottom-left corner
+   went empty it may run the rest of the window's height. */
 #ui .presets {
-  top: 0;
+  top: 3rem;
   left: 0;
   display: flex;
   flex-direction: column;
   flex-wrap: wrap;
   align-content: flex-start;
-  align-items: stretch;
-  gap: 0.35rem;
-  /* Short of `all experiments` in the corner beneath, by the same 2.6rem the
-     panel leaves above `about`. */
-  max-height: calc(100% - 2.6rem);
+  column-gap: 0.5rem;
+  min-width: 9rem;
+  padding: 0.35rem;
+  background: var(--ui-panel, rgb(8 10 18 / 84%));
+  border: 1px solid var(--ui-edge, rgb(255 255 255 / 12%));
+  border-radius: 0.4rem;
+  /* Less the header above and the box's own padding and border. */
+  max-height: calc(100% - 3rem - 0.8rem);
 }
 
-#ui .preset {
+/* `EXPERIMENTS` and the piece's name, in a box of their own over the presets
+   (#375): the word in the home page's title face, condensed and in capitals,
+   linking to every piece, and the name as a pill the way a preset on screen is
+   lit. On the panel's ground, since over a light piece the word had nothing
+   behind it. A fixed height, so the presets beneath know where to start. */
+#ui > .crumbs {
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 2.6rem;
+  padding: 0 0.45rem 0 0.75rem;
+  white-space: nowrap;
+  background: var(--ui-panel, rgb(8 10 18 / 84%));
+  border: 1px solid var(--ui-edge, rgb(255 255 255 / 12%));
+  border-radius: 0.4rem;
+}
+
+#ui > .crumbs .index {
+  font-family: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.6rem;
+  font-stretch: extra-condensed;
+  font-weight: 680;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: var(--ui-text, inherit);
+  text-decoration: none;
+}
+
+#ui > .crumbs .index:hover {
+  text-decoration: underline;
+}
+
+#ui > .crumbs .pill {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.9375rem;
+  color: var(--ui-on-text, hsl(38, 60%, 95%));
+  background: var(--ui-on-bg, hsl(38, 40%, 40%));
+  border: 1px solid var(--ui-on-edge, rgb(255 255 255 / 38%));
+  border-radius: 0.3rem;
+}
+
+/* A row, not a chip: no ground or border until it is pointed at or on screen. */
+#ui .presets .preset {
+  padding: 0.15rem 0.5rem;
   text-align: left;
+  background: transparent;
+  border-color: transparent;
+}
+
+#ui .presets .preset:hover {
+  border-color: var(--ui-edge-hover, rgb(255 255 255 / 30%));
+}
+
+#ui .presets .preset[data-active="true"] {
+  background: var(--ui-on-bg, hsl(38, 40%, 40%));
+  border-color: var(--ui-on-edge, rgb(255 255 255 / 38%));
+}
+
+#ui .folder,
+#ui .folder-items {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The folder's name is the kit's group heading, in capitals, lined up with the
+   rows' text, and its presets indented under it. */
+/* The space over a folder is the heading's own, not a margin, so a folder that
+   starts a column lines up with the column beside it. */
+#ui .presets .group {
+  margin-top: 0;
+  padding: 0.5rem calc(0.5rem + 1px) 0.15rem;
+}
+
+/* The box's own title, as a control box has one, without the fold mark. */
+#ui .presets > .group {
+  padding: 0.15rem calc(0.5rem + 1px) 0.35rem;
+}
+
+#ui .folder-items {
+  padding-left: 1em;
 }
 
 #ui .bar {
@@ -231,11 +317,6 @@ html[data-idle="true"] #ui > * {
 
 #ui > .play ~ .about {
   right: calc(var(--ui-play, 2.4rem) + 0.35rem);
-}
-
-#ui > .index {
-  left: 0;
-  bottom: 0;
 }
 
 /* **Boxed**: each group a box of its own, stacked down the right edge and

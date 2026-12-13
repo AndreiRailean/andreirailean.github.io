@@ -25,7 +25,8 @@ import { PLAYBACK_GROUP } from "@/experiments/kit/speed"
  * **It renders DOM, not appearance.** The class names below are the contract
  * with a piece's own stylesheet: `.bar`, `.panel`, `.group`, `.row`, `.label`,
  * `.value`, `.span`, `.modes`, `.modes.set`, `.mode`, `.mode.glyph`, `.presets`, `.preset`,
- * `.toggle`, `.copy`, `.index`, `.about`, `.play` — plus `data-active` and `data-locked` on a mode.
+ * `.folder`, `.folder-items`, `.crumbs`, `.pill`, `.toggle`, `.copy`, `.index`, `.about`, `.play` —
+ * plus `data-active` and `data-locked` on a mode.
  * A piece that uses a control kind it has no CSS for will render it unstyled and
  * nothing will say so — that has happened here twice now, and
  * `tests/kit.spec.ts` checks the range row's layout, on its fixture, because of
@@ -191,9 +192,8 @@ export type SetControl<K> = Shared & {
  * registry's text slot, and the validator is what holds the two together.
  *
  * **Typing is not a shortcut.** While a text field has the focus the panel's
- * keys — `c`, `f`, the digits, the arrows and a piece's own — are left alone,
- * or typing "Luna" would load preset nothing, and the `c` in "Acid" would close
- * the panel under the cursor.
+ * keys — `c`, `f`, the arrows and a piece's own — are left alone, or the `c`
+ * in "Acid" would close the panel under the cursor.
  */
 export type TextControl<K> = Shared & {
   kind: "text"
@@ -311,7 +311,15 @@ export function valueAtPosition(track: Track, position: number): number {
  */
 export type PresetSettings<S> = S extends { seed: number } ? Omit<S, "seed"> & { seed: number | typeof ROLL } : S
 
-export type Preset<S> = { label: string; hint: string; settings: PresetSettings<S> }
+/**
+ * `group` gathers presets into a folder in the presets' box — #375. Patterns' still
+ * fabrics: "say burba.fabric and plaid.fabric would both be grouped as fabrics".
+ * A field rather than a part of the label, because the label is the name shown
+ * and the name `experiment.preset()` takes. One group each rather than tags,
+ * because a preset sits in one place in the one order the box, the arrows
+ * and a swipe share; `presetGroupFault` says what that order must hold.
+ */
+export type Preset<S> = { label: string; hint: string; group?: string; settings: PresetSettings<S> }
 
 /**
  * An extra button in the bar — Dangler's `reroll`.
@@ -419,12 +427,13 @@ export type Options<S extends object> = {
   /** Where the written note lives. Omitted, no link is shown. */
   aboutHref?: string
   /**
-   * Where every piece is listed. Omitted, no link is shown. It has the
-   * bottom-left corner, under the presets, because the only way back to the
-   * gallery used to be through the note — and there it fills the last empty
-   * corner and leaves `about` its own.
+   * Where every piece is listed. Omitted, no link is shown. It is the first
+   * half of the header over the presets, `Experiments : <title>` — #375. It had
+   * the bottom-left corner until then.
    */
   indexHref?: string
+  /** The piece's name, the second half of that header. Omitted, the header is the link alone. */
+  title?: string
   /**
    * What the bar offers to copy, in order, one button each, after the piece's
    * actions and before `adjust`.
@@ -538,6 +547,7 @@ export function createControls<S extends object>(options: Options<S>): Controls<
     onChange,
     aboutHref,
     indexHref,
+    title,
     onPause,
   } = options
   const copyActions: CopyAction[] = options.copy ?? [
@@ -661,14 +671,80 @@ export function createControls<S extends object>(options: Options<S>): Controls<
 
   // --- the bar -------------------------------------------------------------
 
-  const presetButtons = presets.map((preset, index) => {
-    const element = button(`${index + 1} ${preset.label}`, "preset")
-    // A digit is one keypress, so the tenth preset onward has no key of its own
-    // and its title must not claim one — #223.
-    element.title = index < 9 ? `${preset.hint} (key ${index + 1}, or ← →)` : `${preset.hint} (← →)`
+  /*
+   * **Unnumbered, and no digit loads one** — #375. The numbers were there for
+   * the digit keys, which reached only the first nine, and they fixed every
+   * preset to a position: Andrei, "navigating presets by number keys is not
+   * important to me - i never do it". The arrows still step, in the order drawn.
+   */
+  const presetButtons = presets.map((preset) => {
+    const element = button(preset.label, "preset")
+    element.title = `${preset.hint} (↑ ↓)`
     element.addEventListener("click", () => apply(fromPreset(preset)))
     return element
   })
+
+  /*
+   * **One box, and a group is a folder in it** — #375. A heading in a column of
+   * chips read as one more preset, and a chip each spent the space around them.
+   * Andrei: "perhaps all presets need to be in one box and grouping presented
+   * as a folder-like construct with presets nested under it". The folder's name
+   * is a heading in capitals over its presets, indented. It does not shut: "we
+   * don't really need to shut folders".
+   */
+  const presetColumnItems: HTMLElement[] = []
+  presets.forEach((preset, index) => {
+    if (preset.group === undefined) {
+      presetColumnItems.push(presetButtons[index]!)
+      return
+    }
+    if (preset.group === presets[index - 1]?.group) {
+      presetColumnItems.at(-1)!.lastElementChild!.append(presetButtons[index]!)
+      return
+    }
+    const folder = document.createElement("div")
+    folder.className = "folder"
+    const heading = document.createElement("div")
+    heading.className = "group"
+    heading.textContent = preset.group
+    const items = document.createElement("div")
+    items.className = "folder-items"
+    items.append(presetButtons[index]!)
+    folder.append(heading, items)
+    presetColumnItems.push(folder)
+  })
+
+  /*
+   * **The piece's name, over the presets, after the way back to every piece** —
+   * #375. Andrei: "there's no mention of it anywhere on page. could maybe do it
+   * as Experiments : Patterns with first part linking up so we can remove 'all
+   * experiments' from the bottom". Then, out of the presets' box: "use the
+   * title font from experiments home page to show EXPERIMENTS Patterns and have
+   * the 'Patterns' shown as a pill similar to how a selected preset is shown".
+   * The link had the bottom-left corner until then, and the corner is empty.
+   */
+  const header = document.createElement("div")
+  header.className = "crumbs"
+  if (indexHref) {
+    const index = document.createElement("a")
+    index.className = "index"
+    index.href = indexHref
+    index.textContent = "Experiments"
+    index.title = "Every piece in the gallery"
+    header.append(index)
+  }
+  if (title) {
+    const name = document.createElement("span")
+    name.className = "pill"
+    name.textContent = title
+    header.append(name)
+  }
+
+  /** The box's own title, as a control box has one, but it does not fold. */
+  const presetsTitle = document.createElement("div")
+  presetsTitle.className = "group"
+  presetsTitle.textContent = "Presets"
+  presetColumnItems.unshift(presetsTitle)
 
   const actionButtons = actions.map((action) => {
     const element = button(action.label, action.label)
@@ -694,20 +770,11 @@ export function createControls<S extends object>(options: Options<S>): Controls<
   settingsToggle.title = "Show or hide these controls (key c, Escape closes)"
   settingsToggle.addEventListener("click", () => setPanelOpen(!panelOpen))
 
-  presetColumn.append(...presetButtons)
+  presetColumn.append(...presetColumnItems)
+  // Before the presets in the document, so a tab reaches it first.
+  if (chrome && header.childElementCount > 0) presetColumn.before(header)
   bar.append(...actionButtons, ...copyButtons, settingsToggle)
 
-  // The gallery's two links, one corner each: the way back to every piece
-  // bottom left, beneath the presets, and the placard bottom right. Present
-  // when you look for them, gone while you watch.
-  if (indexHref) {
-    const index = document.createElement("a")
-    index.className = "index"
-    index.href = indexHref
-    index.textContent = "all experiments"
-    index.title = "Every piece in the gallery"
-    if (chrome) root.append(index)
-  }
   /**
    * Play and pause, bottom right, the way a video player has it (Andrei,
    * 2026-10-18: "the youtube way"). The icon shows what a press will do, so a
@@ -1230,19 +1297,18 @@ export function createControls<S extends object>(options: Options<S>): Controls<
     }
 
     /*
-     * Left and right step through the presets, the way a swipe does on a phone.
+     * Up and down step through the presets, the way the list runs, and left and
+     * right do too, the way a swipe does on a phone. Andrei, #375: "left-right
+     * feels foreign on a vertical list". Down and right go to the next.
      *
-     * The digits already load one each, and they stop being reachable past nine
-     * — but that is not the reason this exists. Stepping is how a scene gets
-     * *compared* to the one beside it, and hunting for the right digit is not
-     * the same gesture at all.
+     * Stepping is how a scene gets *compared* to the one beside it, and since
+     * #375 it is the only key that moves between presets: the digits went.
      *
      * **Not while a field that uses them has the focus.** A range input's arrow
      * keys are how it is operated without a pointer, and the panel is
      * deliberately keyboard-reachable — taking them would make every slider
-     * unusable for anyone not holding a mouse. The digits have the same
-     * collision and keep it for now; arrows are worth guarding because arrows
-     * are the *native* way to work the thing they would be taken from.
+     * unusable for anyone not holding a mouse. Arrows are the *native* way to
+     * work the thing they would be taken from.
      *
      * The test is the element, not the chrome. Scoping it to "inside the
      * controls" is the obvious guard and is wrong: clicking a preset leaves the
@@ -1255,7 +1321,8 @@ export function createControls<S extends object>(options: Options<S>): Controls<
      * either direction lands on the primary — there is no position to step from,
      * and the primary is the piece's public face.
      */
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key]
+    if (step !== undefined) {
       const target = event.target
       const typing =
         target instanceof HTMLInputElement ||
@@ -1263,8 +1330,14 @@ export function createControls<S extends object>(options: Options<S>): Controls<
         target instanceof HTMLTextAreaElement ||
         (target instanceof HTMLElement && target.isContentEditable)
       if (typing) return
+      // **Up and down leave the panel alone.** They scroll it where it overflows,
+      // as starry-night's does, and a focused button there is a setting being
+      // worked, not a preset being stepped from. Measured on #378: down on a
+      // panel button stepped the scene and the panel stopped scrolling.
+      const vertical = event.key === "ArrowUp" || event.key === "ArrowDown"
+      if (vertical && target instanceof Node && panel.contains(target)) return
 
-      const wanted = matching + (event.key === "ArrowRight" ? 1 : -1)
+      const wanted = matching + step
       const stepped = presets[Math.min(presets.length - 1, Math.max(0, wanted))]
       if (stepped) {
         event.preventDefault()
@@ -1274,13 +1347,7 @@ export function createControls<S extends object>(options: Options<S>): Controls<
     }
 
     const action = actions.find((candidate) => candidate.shortcut === key)
-    if (action) {
-      action.run(handle)
-      return
-    }
-
-    const preset = presets[Number(event.key) - 1]
-    if (preset) apply(fromPreset(preset))
+    if (action) action.run(handle)
   }
 
   const onPointerDownAway = (event: PointerEvent) => {
