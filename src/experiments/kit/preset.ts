@@ -54,16 +54,29 @@ export function presetWithSeed<S>(preset: Preset<S>, seed: number): S {
  * folder is a box of its own and nothing after it reads as inside it. So the
  * primary can lead a folder of its own variants, artdeco's `construct` being
  * the case that asked.
+ *
+ * **A name's capitals do not count, and a name may not be empty.** The folder
+ * shows its name in capitals, so `fabrics` and `Fabrics` would draw as two
+ * FABRICS folders, and an empty name as a folder with no heading. Andrei:
+ * "group names would have to be case-insensitive and cannot be empty".
+ * `presetGroupKey` is the one comparison, here and where the box draws.
  */
 export function presetGroupFault(presets: readonly { label: string; group?: string }[]): string | null {
   const ended = new Set<string>()
   let current: string | undefined
   for (const { label, group } of presets) {
-    if (group === current) continue
+    const key = presetGroupKey(group)
+    if (key === "") return `${JSON.stringify(label)} has an empty group name; leave group out instead.`
+    if (key === current) continue
     if (current !== undefined) ended.add(current)
-    current = group
-    if (group !== undefined && ended.has(group))
+    current = key
+    if (key !== undefined && ended.has(key))
       return `${JSON.stringify(label)} is in the group ${JSON.stringify(group)}, which ended earlier; a group's presets go together.`
   }
   return null
+}
+
+/** What makes two presets' groups one group: the name, trimmed, its capitals ignored. */
+export function presetGroupKey(group: string | undefined): string | undefined {
+  return group?.trim().toLowerCase()
 }

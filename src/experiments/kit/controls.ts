@@ -1,5 +1,5 @@
 import { copyText } from "@/experiments/kit/copy"
-import { presetAsWritten, rollsSeed, type ROLL } from "@/experiments/kit/preset"
+import { presetAsWritten, presetGroupKey, rollsSeed, type ROLL } from "@/experiments/kit/preset"
 import { toggleFullscreen } from "@/experiments/kit/fullscreen"
 import { PLAYBACK_GROUP } from "@/experiments/kit/speed"
 
@@ -698,7 +698,7 @@ export function createControls<S extends object>(options: Options<S>): Controls<
       presetColumnItems.push(presetButtons[index]!)
       return
     }
-    if (preset.group === presets[index - 1]?.group) {
+    if (index > 0 && presetGroupKey(preset.group) === presetGroupKey(presets[index - 1]!.group)) {
       presetColumnItems.at(-1)!.lastElementChild!.append(presetButtons[index]!)
       return
     }

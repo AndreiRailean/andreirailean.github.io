@@ -539,12 +539,13 @@ test("c opens the panel and Escape closes it", async ({ page }) => {
  * must be the list's: the arrows step by position in the list, so a folder
  * drawn anywhere else would leave them jumping about the box. Its name shows in
  * capitals, as the panel's headings do, and is not a button: folders do not
- * shut. Up and down step into it and out the far side.
+ * shut. Up and down step into it and out the far side. The sixth spells the
+ * group `Middle`, and capitals do not make a second folder.
  */
 test("a group's presets sit in one folder where their run is, and up and down step through it", async ({ page }) => {
   const experiment = await openKit(page, { idle: false })
   const folder = page.locator("#ui .presets .folder")
-  await expect(folder).toHaveCount(1)
+  await expect(folder, "`Middle` made a folder of its own").toHaveCount(1)
   await expect(folder.locator(".group")).toHaveText("middle")
   await expect(folder.locator(".group")).toHaveCSS("text-transform", "uppercase")
   await expect(folder.locator("button:not(.preset)"), "a folder has a button of its own").toHaveCount(0)
