@@ -103,10 +103,10 @@ test("about opens over the scene on screen, and a click outside the note leaves 
   await expect(overlay(page)).toBeVisible()
   await expect(page).toHaveURL(new RegExp(`/experiments/${slug}/about/\\?`))
 
-  // The piece hears no keys while the note is up: a digit would change the
+  // The piece hears no keys while the note is up: an arrow would change the
   // scene under the text.
-  await page.keyboard.press("5")
-  expect(await shown(page), "a digit changed the scene under the note").toBe("2")
+  await page.keyboard.press("ArrowRight")
+  expect(await shown(page), "an arrow changed the scene under the note").toBe("2")
 
   // Outside the text column, on the right of the window.
   const width = page.viewportSize()!.width

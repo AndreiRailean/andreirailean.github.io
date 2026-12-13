@@ -38,3 +38,33 @@ export function presetAsWritten<S>(normalize: (patch: S) => S, preset: Preset<S>
 export function presetWithSeed<S>(preset: Preset<S>, seed: number): S {
   return { ...preset.settings, ...(rollsSeed(preset) ? { seed } : {}) } as S
 }
+
+/**
+ * Why a piece's presets cannot be drawn in groups as listed, or null if they
+ * can — #375.
+ *
+ * **One order serves everything.** The column draws the presets in the order
+ * they are listed, the arrow keys and a swipe step through that order, and
+ * `[data-preset]` and `preset(n)` count in it. So a group is not something the
+ * kit sorts into place: it is a run the list already holds. The kit puts a
+ * heading over each run, and a group split in two would get two headings and
+ * leave the arrows wandering in and out of it.
+ *
+ * **The ungrouped presets come first**, the primary among them. A heading has no
+ * end, so an ungrouped preset after a group would sit under that group's
+ * heading as though it were one of them.
+ */
+export function presetGroupFault(presets: readonly { label: string; group?: string }[]): string | null {
+  const closed = new Set<string>()
+  let current: string | undefined
+  for (const { label, group } of presets) {
+    if (group === current) continue
+    if (group === undefined)
+      return `${JSON.stringify(label)} has no group but comes after the group ${JSON.stringify(current)}; ungrouped presets go first.`
+    if (closed.has(group))
+      return `${JSON.stringify(label)} is in the group ${JSON.stringify(group)}, which ended earlier; a group's presets go together.`
+    if (current !== undefined) closed.add(current)
+    current = group
+  }
+  return null
+}

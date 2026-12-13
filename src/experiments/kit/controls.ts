@@ -191,9 +191,8 @@ export type SetControl<K> = Shared & {
  * registry's text slot, and the validator is what holds the two together.
  *
  * **Typing is not a shortcut.** While a text field has the focus the panel's
- * keys — `c`, `f`, the digits, the arrows and a piece's own — are left alone,
- * or typing "Luna" would load preset nothing, and the `c` in "Acid" would close
- * the panel under the cursor.
+ * keys — `c`, `f`, the arrows and a piece's own — are left alone, or the `c`
+ * in "Acid" would close the panel under the cursor.
  */
 export type TextControl<K> = Shared & {
   kind: "text"
@@ -311,7 +310,15 @@ export function valueAtPosition(track: Track, position: number): number {
  */
 export type PresetSettings<S> = S extends { seed: number } ? Omit<S, "seed"> & { seed: number | typeof ROLL } : S
 
-export type Preset<S> = { label: string; hint: string; settings: PresetSettings<S> }
+/**
+ * `group` gathers presets under a heading in the column — #375. Patterns' still
+ * fabrics: "say burba.fabric and plaid.fabric would both be grouped as fabrics".
+ * A field rather than a part of the label, because the label is the name shown
+ * and the name `experiment.preset()` takes. One group each rather than tags,
+ * because a preset sits in one place in the one order the column, the arrows
+ * and a swipe share; `presetGroupFault` says what that order must hold.
+ */
+export type Preset<S> = { label: string; hint: string; group?: string; settings: PresetSettings<S> }
 
 /**
  * An extra button in the bar — Dangler's `reroll`.
@@ -661,13 +668,26 @@ export function createControls<S extends object>(options: Options<S>): Controls<
 
   // --- the bar -------------------------------------------------------------
 
-  const presetButtons = presets.map((preset, index) => {
-    const element = button(`${index + 1} ${preset.label}`, "preset")
-    // A digit is one keypress, so the tenth preset onward has no key of its own
-    // and its title must not claim one — #223.
-    element.title = index < 9 ? `${preset.hint} (key ${index + 1}, or ← →)` : `${preset.hint} (← →)`
+  /*
+   * **Unnumbered, and no digit loads one** — #375. The numbers were there for
+   * the digit keys, which reached only the first nine, and they fixed every
+   * preset to a position: Andrei, "navigating presets by number keys is not
+   * important to me - i never do it". The arrows still step, in the order drawn.
+   */
+  const presetButtons = presets.map((preset) => {
+    const element = button(preset.label, "preset")
+    element.title = `${preset.hint} (← →)`
     element.addEventListener("click", () => apply(fromPreset(preset)))
     return element
+  })
+
+  /** A heading over each group's run, in the column's flow. */
+  const presetColumnItems = presets.flatMap((preset, index) => {
+    if (preset.group === undefined || preset.group === presets[index - 1]?.group) return [presetButtons[index]!]
+    const heading = document.createElement("div")
+    heading.className = "group"
+    heading.textContent = preset.group
+    return [heading, presetButtons[index]!]
   })
 
   const actionButtons = actions.map((action) => {
@@ -694,7 +714,7 @@ export function createControls<S extends object>(options: Options<S>): Controls<
   settingsToggle.title = "Show or hide these controls (key c, Escape closes)"
   settingsToggle.addEventListener("click", () => setPanelOpen(!panelOpen))
 
-  presetColumn.append(...presetButtons)
+  presetColumn.append(...presetColumnItems)
   bar.append(...actionButtons, ...copyButtons, settingsToggle)
 
   // The gallery's two links, one corner each: the way back to every piece
@@ -1232,17 +1252,14 @@ export function createControls<S extends object>(options: Options<S>): Controls<
     /*
      * Left and right step through the presets, the way a swipe does on a phone.
      *
-     * The digits already load one each, and they stop being reachable past nine
-     * — but that is not the reason this exists. Stepping is how a scene gets
-     * *compared* to the one beside it, and hunting for the right digit is not
-     * the same gesture at all.
+     * Stepping is how a scene gets *compared* to the one beside it, and since
+     * #375 it is the only key that moves between presets: the digits went.
      *
      * **Not while a field that uses them has the focus.** A range input's arrow
      * keys are how it is operated without a pointer, and the panel is
      * deliberately keyboard-reachable — taking them would make every slider
-     * unusable for anyone not holding a mouse. The digits have the same
-     * collision and keep it for now; arrows are worth guarding because arrows
-     * are the *native* way to work the thing they would be taken from.
+     * unusable for anyone not holding a mouse. Arrows are the *native* way to
+     * work the thing they would be taken from.
      *
      * The test is the element, not the chrome. Scoping it to "inside the
      * controls" is the obvious guard and is wrong: clicking a preset leaves the
@@ -1274,13 +1291,7 @@ export function createControls<S extends object>(options: Options<S>): Controls<
     }
 
     const action = actions.find((candidate) => candidate.shortcut === key)
-    if (action) {
-      action.run(handle)
-      return
-    }
-
-    const preset = presets[Number(event.key) - 1]
-    if (preset) apply(fromPreset(preset))
+    if (action) action.run(handle)
   }
 
   const onPointerDownAway = (event: PointerEvent) => {

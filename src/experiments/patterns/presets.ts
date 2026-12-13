@@ -1419,6 +1419,7 @@ export const PRESETS: Preset<Settings>[] = [
   },
   {
     label: "kilt",
+    group: "fabrics",
     hint: "A tartan sett in a complementary pair on a dark ground, its stripes slowly widening and narrowing.",
     settings: {
       mode: "tartan",
@@ -1483,6 +1484,7 @@ export const PRESETS: Preset<Settings>[] = [
   },
   {
     label: "windowpane",
+    group: "fabrics",
     hint: "A plaid in split-complementary rust and teals, with a fine windowpane of lines laid over it on the same grid, half a repeat across.",
     settings: {
       mode: "tartan",
@@ -1547,6 +1549,7 @@ export const PRESETS: Preset<Settings>[] = [
   },
   {
     label: "dress",
+    group: "fabrics",
     hint: "A wide tartan in gradations of crimson with its opposite as an accent, a stripe here and there.",
     settings: {
       mode: "tartan",
@@ -1611,6 +1614,7 @@ export const PRESETS: Preset<Settings>[] = [
   },
   {
     label: "burba",
+    group: "fabrics",
     hint: "A camel check woven thread by thread: triple black bars, a white line and a red one on a camel ground, its stripes breathing slowly as it drifts.",
     settings: {
       mode: "tartan",
@@ -1675,6 +1679,7 @@ export const PRESETS: Preset<Settings>[] = [
   },
   {
     label: "plaid",
+    group: "fabrics",
     hint: "A red plaid woven thread by thread: navy, black and green bars with fine yellow and white lines on a red ground, its stripes breathing slowly as it drifts.",
     settings: {
       mode: "tartan",

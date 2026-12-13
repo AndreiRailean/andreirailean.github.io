@@ -459,8 +459,8 @@ test("the bar is the actions, copy link and adjust, and the presets are numbered
   await expect(page.locator("#ui > .about")).toHaveAttribute("href", "/experiments/kit-fixture/about/")
   await expect(page.locator("#ui > .index")).toHaveText("all experiments")
   await expect(page.locator("#ui > .index")).toHaveAttribute("href", "/experiments/")
-  // Numbered from one, because the digits load them.
-  expect((await page.locator("#ui .presets .preset").allTextContents())[0]).toBe("1 scene 1")
+  // Unnumbered since the digits went (#375).
+  expect((await page.locator("#ui .presets .preset").allTextContents())[0]).toBe("scene 1")
 })
 
 /** An action runs on its button and on its key; reroll is the gallery's, through the piece's own `reroll`. */
@@ -512,43 +512,59 @@ test("a preset whose seed is roll rolls one on every route, and still lights", a
   await expect(page.locator("html")).toHaveAttribute("data-preset", "11")
 })
 
-test("c opens the panel, Escape closes it, and a digit loads a preset", async ({ page }) => {
-  const experiment = await openKit(page, { idle: false })
+test("c opens the panel and Escape closes it", async ({ page }) => {
+  await openKit(page, { idle: false })
   const panel = page.locator("#ui .panel")
 
   await page.keyboard.press("c")
   await expect(panel).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(panel).toBeHidden()
-
-  const second = await experiment.api(({ api }) => api.preset(2))
-  await experiment.api(({ api }) => api.preset(1))
-  await page.keyboard.press("2")
-  expect(await settings(page)).toEqual(second)
 })
 
 /**
- * **A preset's title names its key only if it has one — #223.** The titles said
- * `key 10` through `key 16` on crowd, and there is no such key: a digit is one
- * keypress. Twelve presets put both sides of that line here, and every key a
- * title claims is pressed.
+ * **A group's run gets one heading, and the arrows cross it — #375.** The
+ * fixture's last three presets are the group `later`. Stepped from the ninth,
+ * since the arrows going in and out of the group is what one order buys.
  */
-test("every key a preset's title names loads that preset, and the tenth onward claim none", async ({ page }) => {
+test("a group's presets sit under one heading, and the arrows step into it in the order drawn", async ({ page }) => {
+  const experiment = await openKit(page, { idle: false })
+  const column = await page
+    .locator("#ui .presets > *")
+    .evaluateAll((items) => items.map((item) => `${item.className}:${item.textContent}`))
+  expect(column.slice(8)).toEqual([
+    "preset:scene 9",
+    "group:later",
+    "preset:scene 10",
+    "preset:scene 11",
+    "preset:scene 12",
+  ])
+  expect(column.filter((item) => item.startsWith("group:"))).toHaveLength(1)
+
+  await experiment.api(({ api }) => api.preset(9))
+  await page.locator("body").click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press("ArrowRight")
+  expect(await shown(page), "the arrow did not step into the group").toBe("9")
+  await page.keyboard.press("ArrowLeft")
+  expect(await shown(page), "the arrow did not step back out").toBe("8")
+})
+
+/**
+ * **No digit loads a preset, and no title claims one — #375.** Andrei never used
+ * them. A title names the arrows, which do step; the digit is pressed from a
+ * scene it would have moved, so a digit handler left behind fails.
+ */
+test("a digit loads nothing, and every preset's title names only the arrows", async ({ page }) => {
   const experiment = await openKit(page, { idle: false })
   const titles = await page
     .locator("#ui button.preset")
     .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("title") ?? ""))
   expect(titles).toHaveLength(12)
-  const claims = titles.map((title) => /\(key ([^,)]+)/.exec(title)?.[1])
-  expect(claims.slice(0, 9)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9"])
-  expect(claims.slice(9), "a preset past the ninth claims a key").toEqual([undefined, undefined, undefined])
+  for (const title of titles) expect(title).toMatch(/ \(← →\)$/)
 
-  for (const [index, key] of claims.slice(0, 9).entries()) {
-    // From a different preset, so the key has to move something.
-    await experiment.api(({ api, arg }) => api.preset(arg), index === 0 ? 2 : 1)
-    await page.keyboard.press(key!)
-    expect(await shown(page), `key ${key} did not load preset ${index + 1}`).toBe(String(index))
-  }
+  await experiment.api(({ api }) => api.preset(1))
+  await page.keyboard.press("2")
+  expect(await shown(page), "a digit loaded a preset").toBe("0")
 })
 
 /**

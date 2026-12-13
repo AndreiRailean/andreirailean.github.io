@@ -297,6 +297,15 @@ _primary_, and `tests/unit/experiments-presets.test.ts` for the mechanical half.
 What does _not_ follow is inheritance: being first makes a preset the piece's
 public face and still gives it nothing to inherit from, exactly as above.
 
+**A preset can name a `group`, and the column puts a heading over each one**
+(#375). Write a group's presets together, after every ungrouped one: the column,
+the arrow keys, a swipe and `preset(n)` share the one order the list is written
+in, so the kit draws a heading where a run starts and sorts nothing.
+`tests/unit/experiments-presets.test.ts` fails a piece whose list breaks either
+rule. That makes order a choice again only for the primary and the groups. The
+digit keys and the column's numbers were dropped with it, since Andrei never
+used them.
+
 ## Adding a piece
 
 Two places outside the experiment's own folder know a slug, and both fail
@@ -816,8 +825,7 @@ relearn how to leave, or which way the next piece is, in the next room.
   the validator and the URL sync as well as the bar — see `chrome` in
   `kit/controls.ts`.
 - **Headless does not mean keyless.** `chrome: false` skips appending the bar and
-  the panel; the kit's `keydown` listener registers either way, so the digits,
-  `c`, `f`, a piece's action shortcuts and `←` / `→` all still work here. That is
+  the panel; the kit's `keydown` listener registers either way, so `c`, `f`, a piece's action shortcuts and `←` / `→` all still work here. That is
   wanted — a tablet with a keyboard gets what the swipe gives — and it stays
   consistent because both paths go through the kit's one `apply()`, and the
   placard and dots read `data-preset` through a mutation observer rather than
@@ -904,7 +912,7 @@ were mistakes about how the chrome _works_, made in a file with no reason to kno
 - **Import it in the page's frontmatter**, so it is a real stylesheet in the
   head rather than something the client script injects.
 - **The keys are the kit's too**: `c` and `Escape` for the panel, `f` for
-  fullscreen, a digit for that preset, and **`←` / `→` to step through them**,
+  fullscreen, and **`←` / `→` to step through the presets**,
   clamped at both ends the way the interactive view's swipe is. A piece's own
   `actions` add single letters. The one trap: the arrow guard tests the _focused
   element_, not whether the focus is inside the chrome. Scoping it to the chrome
