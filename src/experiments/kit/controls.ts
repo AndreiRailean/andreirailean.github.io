@@ -714,27 +714,36 @@ export function createControls<S extends object>(options: Options<S>): Controls<
   })
 
   /*
-   * **The piece's name heads the box, under the way back to every piece** —
+   * **The piece's name, over the presets, after the way back to every piece** —
    * #375. Andrei: "there's no mention of it anywhere on page. could maybe do it
    * as Experiments : Patterns with first part linking up so we can remove 'all
-   * experiments' from the bottom". So the link that had the bottom-left corner
-   * is this header's first half now, and the corner is empty.
+   * experiments' from the bottom". Then, out of the presets' box: "use the
+   * title font from experiments home page to show EXPERIMENTS Patterns and have
+   * the 'Patterns' shown as a pill similar to how a selected preset is shown".
+   * The link had the bottom-left corner until then, and the corner is empty.
    */
-  if (title || indexHref) {
-    const header = document.createElement("div")
-    header.className = "crumbs"
-    if (indexHref) {
-      const index = document.createElement("a")
-      index.className = "index"
-      index.href = indexHref
-      index.textContent = "Experiments"
-      index.title = "Every piece in the gallery"
-      header.append(index)
-    }
-    if (indexHref && title) header.append(" : ")
-    if (title) header.append(title)
-    presetColumnItems.unshift(header)
+  const header = document.createElement("div")
+  header.className = "crumbs"
+  if (indexHref) {
+    const index = document.createElement("a")
+    index.className = "index"
+    index.href = indexHref
+    index.textContent = "Experiments"
+    index.title = "Every piece in the gallery"
+    header.append(index)
   }
+  if (title) {
+    const name = document.createElement("span")
+    name.className = "pill"
+    name.textContent = title
+    header.append(name)
+  }
+
+  /** The box's own title, as a control box has one, but it does not fold. */
+  const presetsTitle = document.createElement("div")
+  presetsTitle.className = "group"
+  presetsTitle.textContent = "Presets"
+  presetColumnItems.unshift(presetsTitle)
 
   const actionButtons = actions.map((action) => {
     const element = button(action.label, action.label)
@@ -761,6 +770,8 @@ export function createControls<S extends object>(options: Options<S>): Controls<
   settingsToggle.addEventListener("click", () => setPanelOpen(!panelOpen))
 
   presetColumn.append(...presetColumnItems)
+  // Before the presets in the document, so a tab reaches it first.
+  if (chrome && header.childElementCount > 0) presetColumn.before(header)
   bar.append(...actionButtons, ...copyButtons, settingsToggle)
 
   /**

@@ -305,8 +305,9 @@ around the folders, and the primary may lead one. A folder's name is a heading
 in capitals and the folder does not shut.
 `tests/unit/experiments-presets.test.ts` fails a piece whose group is split. The
 digit keys and the presets' numbers were dropped with it, since Andrei never
-used them. The box is headed `Experiments : <title>`, its first half the way
-back to every piece, which had the bottom-left corner until then.
+used them. The box is titled `Presets`, and over it a header of its own reads
+`EXPERIMENTS` in the home page's title face, linking to every piece (it had the
+bottom-left corner until then), then the piece's title as a pill.
 
 ## Adding a piece
 

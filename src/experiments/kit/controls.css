@@ -172,11 +172,11 @@ html[data-idle="true"] #ui > * {
    box per preset requires too much white space around and forces a rigid
    structure". Still down the left edge until they have to wrap, and then into
    a second column inside the box (#258), which grows to hold it. A folder is
-   one item, so it moves to the next column whole rather than splitting. The
-   bottom-left corner is empty since `Experiments` moved into the header, so
-   the box may run the window's height. */
+   one item, so it moves to the next column whole rather than splitting. It
+   starts under the header, 2.6rem and a gap, and since the bottom-left corner
+   went empty it may run the rest of the window's height. */
 #ui .presets {
-  top: 0;
+  top: 3rem;
   left: 0;
   display: flex;
   flex-direction: column;
@@ -188,23 +188,53 @@ html[data-idle="true"] #ui > * {
   background: var(--ui-panel, rgb(8 10 18 / 84%));
   border: 1px solid var(--ui-edge, rgb(255 255 255 / 12%));
   border-radius: 0.4rem;
-  /* Less the box's own padding and border. */
-  max-height: calc(100% - 0.8rem);
+  /* Less the header above and the box's own padding and border. */
+  max-height: calc(100% - 3rem - 0.8rem);
 }
 
-/* `Experiments : Patterns`, the first half the way back to every piece. */
-#ui .presets .crumbs {
-  padding: 0.15rem calc(0.5rem + 1px) 0.4rem;
+/* `EXPERIMENTS` and the piece's name, in a box of their own over the presets
+   (#375): the word in the home page's title face, condensed and in capitals,
+   linking to every piece, and the name as a pill the way a preset on screen is
+   lit. On the panel's ground, since over a light piece the word had nothing
+   behind it. A fixed height, so the presets beneath know where to start. */
+#ui > .crumbs {
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 2.6rem;
+  padding: 0 0.45rem 0 0.75rem;
   white-space: nowrap;
+  background: var(--ui-panel, rgb(8 10 18 / 84%));
+  border: 1px solid var(--ui-edge, rgb(255 255 255 / 12%));
+  border-radius: 0.4rem;
 }
 
-#ui .presets .crumbs .index {
-  color: var(--ui-label, inherit);
+#ui > .crumbs .index {
+  font-family: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.6rem;
+  font-stretch: extra-condensed;
+  font-weight: 680;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  color: var(--ui-text, inherit);
   text-decoration: none;
 }
 
-#ui .presets .crumbs .index:hover {
+#ui > .crumbs .index:hover {
   text-decoration: underline;
+}
+
+#ui > .crumbs .pill {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.9375rem;
+  color: var(--ui-on-text, hsl(38, 60%, 95%));
+  background: var(--ui-on-bg, hsl(38, 40%, 40%));
+  border: 1px solid var(--ui-on-edge, rgb(255 255 255 / 38%));
+  border-radius: 0.3rem;
 }
 
 /* A row, not a chip: no ground or border until it is pointed at or on screen. */
@@ -237,6 +267,11 @@ html[data-idle="true"] #ui > * {
 #ui .presets .group {
   margin-top: 0;
   padding: 0.5rem calc(0.5rem + 1px) 0.15rem;
+}
+
+/* The box's own title, as a control box has one, without the fold mark. */
+#ui .presets > .group {
+  padding: 0.15rem calc(0.5rem + 1px) 0.35rem;
 }
 
 #ui .folder-items {

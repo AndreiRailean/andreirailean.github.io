@@ -42,7 +42,7 @@ for (const layout of LAYOUTS) {
    * **Where the chrome sits — #223.** Presets down the left, the actions and
    * `adjust` top right with the panel opening beneath them and stopping short
    * of `about`, which has the bottom-right corner to itself. The way back to
-   * every piece heads the presets since #375. Held at a short window, where the panel would run over `about`
+   * every piece and the piece's name sit over the presets since #375. Held at a short window, where the panel would run over `about`
    * if its height were not capped — at a tall one this passes on any panel.
    */
   test(`${layout}: the corners are presets, bar and panel, and about`, async ({ page }) => {
@@ -57,13 +57,16 @@ for (const layout of LAYOUTS) {
     }
     const { width, height } = page.viewportSize()!
     const presets = await box("#ui .presets")
+    const crumbs = await box("#ui > .crumbs")
     const bar = await box("#ui .bar")
     const panel = await box("#ui .panel")
     const about = await box("#ui > .about")
     const play = await box("#ui > .play")
 
+    expect(crumbs.x, "the header is not on the left").toBeLessThan(width / 4)
+    expect(crumbs.y, "the header is not at the top").toBeLessThan(height / 8)
     expect(presets.x, "the presets are not on the left").toBeLessThan(width / 4)
-    expect(presets.y, "the presets do not start at the top").toBeLessThan(height / 8)
+    expect(presets.y, "the presets do not start under the header").toBeGreaterThanOrEqual(crumbs.y + crumbs.height)
     expect(bar.x + bar.width, "the bar is not on the right").toBeGreaterThan(width * 0.9)
     expect(bar.y, "the bar is not at the top").toBeLessThan(height / 8)
     expect(play.x + play.width, "play is not in the right corner").toBeGreaterThan(width * 0.97)
@@ -457,9 +460,12 @@ test("the bar is the actions, copy link and adjust, and the presets are numbered
   // The note has the corner beside play.
   await expect(page.locator("#ui > .about")).toHaveText("about")
   await expect(page.locator("#ui > .about")).toHaveAttribute("href", "/experiments/kit-fixture/about/")
-  // The way back to every piece heads the presets, before the piece's name (#375).
-  await expect(page.locator("#ui .presets > .crumbs")).toHaveText("Experiments : Kit fixture")
-  await expect(page.locator("#ui .presets > .crumbs .index")).toHaveAttribute("href", "/experiments/")
+  // Over the presets, the way back to every piece and the piece's name (#375),
+  // and the box under it titled as a control box is.
+  await expect(page.locator("#ui > .crumbs .index")).toHaveText("Experiments")
+  await expect(page.locator("#ui > .crumbs .index")).toHaveAttribute("href", "/experiments/")
+  await expect(page.locator("#ui > .crumbs .pill")).toHaveText("Kit fixture")
+  await expect(page.locator("#ui .presets > :first-child")).toHaveText("Presets")
   await expect(page.locator("#ui > .index"), "the old corner link is back").toHaveCount(0)
   // Unnumbered since the digits went (#375).
   expect((await page.locator("#ui .presets .preset").allTextContents())[0]).toBe("scene 1")
