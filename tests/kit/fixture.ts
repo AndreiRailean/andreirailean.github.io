@@ -308,7 +308,7 @@ export function reroll(settings: Settings, seed?: number): Settings {
 export const ROLLED = 11
 
 /**
- * Twelve, the fourth to sixth in the group `middle` (#375). Each differs from its neighbours in `amount`, every one of them on the grid,
+ * Twelve, the fourth to sixth in the group `middle` (#375), the sixth spelling it `Middle`, which is the same group. Each differs from its neighbours in `amount`, every one of them on the grid,
  * and the layer is on in every third so a governed group has a scene that uses
  * it. **No preset holds `amount: 9`**, which is how a test reaches a scene that
  * is nobody's preset without searching for one.
@@ -327,7 +327,7 @@ export const PRESETS: Preset<Settings>[] = Array.from({ length: 12 }, (_, index)
   return {
     label: `scene ${index + 1}`,
     hint: `Synthetic scene ${index + 1}.`,
-    ...(index >= 3 && index <= 5 ? { group: "middle" } : {}),
+    ...(index >= 3 && index <= 5 ? { group: index === 5 ? "Middle" : "middle" } : {}),
     settings: index === ROLLED ? { ...settings, seed: ROLL } : settings,
   }
 })

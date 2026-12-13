@@ -124,6 +124,16 @@ describe("presetGroupFault", () => {
     expect(presetGroupFault(list(undefined, "a", "b", "a"))).toMatch(/"p3" is in the group "a"/)
     expect(presetGroupFault(list("a", undefined, "a"))).toMatch(/"p2" is in the group "a"/)
   })
+
+  it("counts names that differ only in capitals or spaces as one group, which draw as one folder", () => {
+    expect(presetGroupFault(list("fabrics", "Fabrics", " FABRICS "))).toBeNull()
+    expect(presetGroupFault(list("fabrics", "frames", "Fabrics"))).toMatch(/"p2" is in the group "Fabrics"/)
+  })
+
+  it("fails an empty name, which would be a folder with no heading", () => {
+    expect(presetGroupFault(list(""))).toMatch(/"p0" has an empty group name/)
+    expect(presetGroupFault(list("a", "  "))).toMatch(/"p1" has an empty group name/)
+  })
 })
 
 describe.each(slugs)("%s", (slug) => {
