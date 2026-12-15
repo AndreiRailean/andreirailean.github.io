@@ -46,13 +46,13 @@ test("puts embers over the fire, and draws fewer of them than it is carrying", a
   // out 0.03 to 0.38 in 9 runs of 12. An ember has to live long enough to cool
   // into it, which is the fire's time and not the test's.
   //
-  // Then a further second, one frame at a time, all inside this one call so
-  // nothing can step the piece between a frame and the stats read after it.
+  // Then a further ten seconds, one frame at a time, all inside this one call
+  // so nothing can step the piece between a frame and the stats read after it.
   const { stats, frames } = await experiment.api(({ api }) => {
     api.settle(10)
     const stats = api.stats()
     const frames: { alive: number; drawn: number }[] = []
-    for (let frame = 0; frame < 60; frame++) {
+    for (let frame = 0; frame < 600; frame++) {
       api.settle(1 / 60)
       const { alive, drawn } = api.stats()
       frames.push({ alive, drawn })
@@ -75,14 +75,20 @@ test("puts embers over the fire, and draws fewer of them than it is carrying", a
    * thing that sees retirement drift above the paint cutoff — `SEEN` in
    * `palette.ts` has the history.
    *
-   * **Read over a second, not at an instant — #226.** The unpainted band is
+   * **Read over ten seconds, not at an instant — #226.** The unpainted band is
    * narrow on purpose: `SEEN.keep` is half of `SEEN.paint`, so at any moment it
    * holds a handful of the ~900 embers and sometimes none. Measured over 600
    * frames: the gap has a median of 9 and a tenth percentile of 1, and it is
    * zero in 21 frames — 3.5%, so a single sample failed about one run in 28.
    * With retirement at or above the cutoff (`keep` set to 0.004 or 0.006) it
-   * is zero in all 600. So the assertion is on the share of frames, which
-   * separates 96% from 0% with room either side.
+   * is zero in all 600. So the assertion is on the share of frames.
+   *
+   * **A second was not enough, because the empty frames come in runs.** Over 60
+   * loads on 2026-12-13 the longest run of frames with no gap reached 62, more
+   * than the 60 the window then held, and the share over one second fell to
+   * 0.43 in one local run of 40 and to 0.43 and 0.23 on main's CI. Over 600
+   * frames the lowest share in those 60 loads was 0.79, and over 180 it was
+   * 0.74, so ten seconds keeps the threshold of a half clear of both ends.
    */
   expect(stats.drawn).toBeGreaterThan(0)
   const unpainted = frames.filter(({ alive, drawn }) => drawn < alive).length
