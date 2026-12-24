@@ -58,8 +58,8 @@ the repo does not contain, which is the version to copy when a check reads
 source rather than behaviour.
 
 **Restore a break from a copy.** Copy the file to scratch right before each
-break, restore from that copy, then read `git diff`: your own edits and nothing
-of the break. An older copy, or `git checkout` over uncommitted work, silently
+break, restore from that copy, then check with `cmp <copy> <file>`: `git diff`
+shows nothing for an untracked or staged file. An older copy, or `git checkout` over uncommitted work, silently
 reverts the edits since, and the next break then fails for a reason nobody
 planted.
 
@@ -86,7 +86,8 @@ bridge the gap themselves. Both known instances left the bridge to the reader.
 reviewer reads for whether a rule is correct; only an executor discovers whether
 it is followable, and those are different properties. What an agent invents where
 the prose runs out is the finding. The control run is the load-bearing half and
-the one that feels skippable: if some agents derive the rule unaided, the text
+the one that feels skippable: without it, agents who would have got there anyway
+count as saved by the rule. If some agents derive the rule unaided, the text
 is under-specified rather than wrong, and the fix is a clarification, not a
 prohibition.
 
