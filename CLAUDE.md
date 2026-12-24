@@ -1,18 +1,13 @@
 # CLAUDE.md
 
-**This file exists because `AGENTS.md` was not reaching anybody.**
-
-Every rule this repo has lived in an `AGENTS.md`, and a session only saw one if
-it happened to go looking. Claude Code loads `CLAUDE.md` on its own and does not
-load `AGENTS.md`, so nine files of hard-won reasoning were opt-in — including
-the ones that exist precisely because somebody skipped them. This file is the
-hook that pulls them in.
+The rules live in `AGENTS.md`. Claude Code skips `AGENTS.md` once a `CLAUDE.md`
+exists, so this file imports it. The nested `AGENTS.md` files under `src/` and
+`tests/` are not imported: read the one for your area, from the table below.
 
 @AGENTS.md
 
 **If the line above appears verbatim rather than as the contents of `AGENTS.md`,
-imports are not active — read `AGENTS.md` now, before anything else.** It is
-short and it points at everything else.
+imports are not active — read `AGENTS.md` now, before anything else.**
 
 ## The five that cost the most when missed
 

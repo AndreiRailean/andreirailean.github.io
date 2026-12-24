@@ -57,21 +57,18 @@ above has in common. `tests/unit/browser-suite.test.ts` and
 the repo does not contain, which is the version to copy when a check reads
 source rather than behaviour.
 
-**Break on a committed tree.** Commit first, even as a wip commit, so the
-restore is `git checkout <file>` and has nothing newer to drop. Restoring to
-anything older — a stale `cp` backup, or `git checkout` over uncommitted work —
-silently reverts the edits since, and the next break then fails for a reason
-nobody planted. Two sessions in two repos did exactly this on 2026-10-18.
+**Restore a break from a copy.** Copy the file to scratch right before each
+break, restore from that copy, then check with `cmp <copy> <file>`: `git diff`
+shows nothing for an untracked or staged file. An older copy, or `git checkout` over uncommitted work, silently
+reverts the edits since, and the next break then fails for a reason nobody
+planted.
 
 **And the same sentence holds one layer down: a branch nobody has seen taken is
-a claim too.** `crowd` shipped `if (Math.abs(yawOffset) > NECK_LIMIT)` where
-`yawOffset` springs, critically damped, toward a target already clamped to
-`NECK_LIMIT` — so it never overshoots, the branch never ran, and the turning it
-implemented did not exist. The piece's note and its own `AGENTS.md` both
-described the behaviour as working; only Andrei looking at it found out.
-`bubbles` hit the same class independently. The recognisable shape is **a
-conditional whose guard is bounded by the same constant that bounds its
-subject**, and it is invisible in a still — measuring is what catches it.
+a claim too.** The recognisable shape is **a conditional whose guard is bounded
+by the same constant that bounds its subject**, such as
+`if (Math.abs(yawOffset) > NECK_LIMIT)` where `yawOffset` springs, critically
+damped, toward a target already clamped to `NECK_LIMIT`: the branch never runs.
+It is invisible in a still — measuring is what catches it.
 
 **A rule written in prose has the same failure and a different test.** A rule can
 be true, agreed and unfollowable — when it assumes something the reader was never
@@ -89,10 +86,10 @@ bridge the gap themselves. Both known instances left the bridge to the reader.
 reviewer reads for whether a rule is correct; only an executor discovers whether
 it is followable, and those are different properties. What an agent invents where
 the prose runs out is the finding. The control run is the load-bearing half and
-the one that feels skippable: a dotfiles session measured 2 of 4 agents deriving
-a rule unaided, which said the text was under-specified rather than wrong and
-changed the fix from a prohibition to a clarification. Off the fixed version
-alone it would have read as 4 of 4 saved.
+the one that feels skippable: without it, agents who would have got there anyway
+count as saved by the rule. If some agents derive the rule unaided, the text
+is under-specified rather than wrong, and the fix is a clarification, not a
+prohibition.
 
 - **Work the tools cannot reach.** Code a grep of its own section does not find,
   or a type checker does not type, will be refactored wrongly eventually. The
