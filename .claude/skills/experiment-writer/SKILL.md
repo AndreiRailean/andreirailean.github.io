@@ -330,7 +330,8 @@ Melting shipped two that could not: "two screens show the same lamp" drove both
 pages through `goto`, which sets the time directly, so it passed with the wall
 clock switched off; and a presence check counted blobs at radius 0, the trap
 the same file documented. Both were green locally and on CI, and only a fresh
-reviewer found them. Commit first, so the restore is `git checkout <file>`.
+reviewer found them. Restore each break from a copy, as the root `AGENTS.md`
+says.
 
 ## 6. Stay local: no push, no PR, until he asks
 
