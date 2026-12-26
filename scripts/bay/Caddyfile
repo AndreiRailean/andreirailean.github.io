@@ -7,5 +7,7 @@
 :80 {
 	root * /srv/site
 	encode zstd gzip
+	# Ask every time, so a reload after a deploy never shows the old page.
+	header Cache-Control no-cache
 	file_server
 }

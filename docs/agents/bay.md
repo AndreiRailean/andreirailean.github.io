@@ -10,23 +10,26 @@ runs the script again.
 
 ## Updating it
 
-From a checkout on `origin/main`, or on the branch Andrei asked to see there:
+From a worktree on `origin/main`, or on the branch Andrei asked to see there with
+`origin/main` merged in:
 
 ```bash
+git fetch origin && git merge origin/main
+pnpm install
 pnpm run bay
 ```
 
 It runs the full `pnpm run build`, swaps the files on the guest, and fails unless
-the front page then comes back over HTTPS as it was built. The build rewrites
-`dist/`, so run it in a worktree with no preview under review.
+this very deploy then comes back over HTTPS. The build rewrites `dist/`, so run
+it in a worktree with no preview under review.
 
 What is on it now, as a commit and the time it was put there:
 
 ```bash
-ssh root@andrei-md.bay.os1.siter.au cat /srv/REVISION
+curl https://andrei.bay.siter.au/REVISION
 ```
 
-`-dirty` after the commit means the checkout had uncommitted changes.
+`-dirty` after the commit means the checkout had uncommitted or untracked files.
 
 ## What it is made of
 
