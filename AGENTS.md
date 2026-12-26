@@ -125,6 +125,14 @@ add what it prints to that piece's presets, with `seed: "roll"` in place of its
 seed unless he wants that arrangement pinned. It never deploys: a check on `dist/`
 holds that. The `/preview` skill has the rest, and #305 the design.
 
+### The copy at home
+
+**A copy of the site stands at https://andrei.bay.siter.au**, on the home network
+only, and stays between sessions. It holds what was last put there, not `main`:
+when Andrei asks to update it, or to see something at home, run `pnpm run bay`
+from the checkout he wants on it. `docs/agents/bay.md` has what it is made of and
+how to make it again.
+
 ### Wrapping up a session
 
 **Most of what a session leaves behind, it did not choose to start.** A poster
