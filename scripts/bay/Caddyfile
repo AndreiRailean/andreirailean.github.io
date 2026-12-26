@@ -1,0 +1,13 @@
+# /etc/caddy/Caddyfile on the guest andrei-md, put there by scripts/bay/deploy.sh.
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	root * /srv/site
+	encode zstd gzip
+	# Ask every time, so a reload after a deploy never shows the old page.
+	header Cache-Control no-cache
+	file_server
+}
