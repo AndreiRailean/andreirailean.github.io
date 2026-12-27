@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test"
 import { expect, test } from "./support/experiment.ts"
 
 /**
@@ -53,60 +54,58 @@ test("no dev toolbar reaches the pages under test", async ({ page }) => {
 })
 
 /**
- * No test traffic reaches the live analytics property.
+ * Only the public site reports to analytics, and no test traffic reaches it.
  *
- * **This could not have been written before the suite moved onto a build.**
- * `GoogleAnalytics.astro` gates itself on `import.meta.env.PROD`, so under
- * `astro dev` there was nothing to block and nothing to notice. The first
- * build-served run reported a failed beacon, and the failure was the small half
- * of the problem: the large half is that every `page.goto("/")` here is a
- * `page_view` against the real property, silently, for as long as nobody looks.
+ * Previews, the copies at home and this suite serve the same production build as
+ * the public site, so `GoogleAnalytics.astro` decides in the page, by address.
+ * Either mistake is silent: a public site that stopped loading it records
+ * nothing, as it did for a year, and a preview that loads it is counted as a
+ * reader. So the public address and the `?analytics=1` flag are checked for its
+ * presence, and the address the suite is served from for its absence. The
+ * decision is made while the head is parsed, so once `goto` returns, a page that
+ * was going to ask has asked.
  *
- * The `noAnalytics` fixture in `tests/support/experiment.ts` fulfils those
+ * The `noAnalytics` fixture in `tests/support/experiment.ts` fulfils the
  * requests with a 204 so nothing leaves the box.
  *
- * ## Why this asserts fulfilments rather than absence of failures
+ * ## Why this counts fulfilments rather than absence of failures
  *
  * The first version of this test watched for `requestfailed` and asserted there
  * were none. **It passed with the matcher deliberately broken**, which is how it
  * was caught: a request that is allowed through is still in flight when the test
  * ends, so there is nothing to fail yet. Absence of a failure was measuring the
- * test's own length.
- *
- * Counting what the route *fulfilled* cannot be faked by timing, and it fails in
- * both directions that matter:
- *
- * - The matcher stops matching — nothing is intercepted, and that is the number
- *   asserted, so this goes red rather than quietly stopping work.
- * - Analytics stops being on the page at all — then nothing is attempted either,
- *   and the first assertion catches a test that would otherwise pass for ever
- *   while proving nothing.
+ * test's own length. What the route *fulfilled* cannot be faked by timing: if its
+ * matcher stops matching, that is the number that goes to nothing.
  */
-test("no analytics beacon leaves the machine", async ({ page, noAnalytics }) => {
+const analyticsRequests = (page: Page) => {
   const attempted: string[] = []
-  const isAnalytics = (url: string) => /googletagmanager|google-analytics/.test(url)
   page.on("request", (request) => {
-    if (isAnalytics(request.url())) attempted.push(request.url())
+    if (/googletagmanager|google-analytics/.test(request.url())) attempted.push(request.url())
   })
+  return attempted
+}
 
-  // **Armed before navigating, not after.** `waitForRequest` only sees requests
-  // made after it is called, and the footer's script fires the beacon during
-  // `goto` — so awaiting it afterwards waits for a *second* beacon that never
-  // comes and times out.
-  const beacon = page.waitForRequest((request) => isAnalytics(request.url()), { timeout: 15_000 })
+test("the public address loads analytics", async ({ page, baseURL, noAnalytics }) => {
+  const attempted = analyticsRequests(page)
+  // This build, at the public address: every request to it is answered here.
+  await page.route("https://www.andrei.md/**", async (route) => {
+    const { pathname, search } = new URL(route.request().url())
+    await route.fulfill({ response: await route.fetch({ url: new URL(pathname + search, baseURL).href }) })
+  })
+  await page.goto("https://www.andrei.md/")
+
+  expect(attempted.length, "the public site would record no visits").toBeGreaterThan(0)
+  expect(noAnalytics.length, "the noAnalytics fixture let the requests through to Google").toBeGreaterThan(0)
+})
+
+test("any other address loads analytics only when asked with ?analytics=1", async ({ page, noAnalytics }) => {
+  const attempted = analyticsRequests(page)
   await page.goto("/")
-  await beacon
+  expect(attempted, "a preview would be counted as a reader").toEqual([])
 
-  expect(
-    attempted.length,
-    "the page made no analytics request at all, so this test proves nothing — has the " +
-      "GoogleAnalytics component or its PROD gate changed?",
-  ).toBeGreaterThan(0)
-  expect(
-    noAnalytics.length,
-    "analytics requests were made and the noAnalytics fixture intercepted none of them, so they " +
-      "went to the live property. Its route pattern has stopped matching.",
-  ).toBeGreaterThan(0)
+  await page.goto("/?analytics=1")
+  expect(attempted.length, "the flag for testing the integration does nothing").toBeGreaterThan(0)
+  expect(noAnalytics.length, "the noAnalytics fixture let the requests through to Google").toBeGreaterThan(0)
 })
 
 /**
