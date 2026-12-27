@@ -5,18 +5,22 @@
 // a local .envrc — CI built with it undefined, so the site asked Google for
 // `?id=undefined` for over a year and recorded nothing. A constant cannot drift
 // out of the deploy environment the way an unset variable did.
-const GA_MEASUREMENT_ID = "G-LCDC2KKGVY"
+const gaTrackingId = "G-LCDC2KKGVY"
 
-// Null outside a production build, which the script below treats as "do
-// nothing": `astro dev` and the test suite should not report into the real
-// property. `astro preview` serves a production build, so it does count.
-const gaTrackingId = import.meta.env.PROD ? GA_MEASUREMENT_ID : null
+// Only the public site reports, and the page decides that by the address it is
+// opened at. Previews, the copies at home and the test suite all serve the same
+// production build, so the build cannot tell them apart, and a flag set at build
+// time would be one more variable that can drift. To test the integration
+// anywhere else, add `?analytics=1` to the address: it reports to the real
+// property, for that page load only.
+if (!Astro.site) throw new Error("GoogleAnalytics needs `site` in astro.config.mjs to know the public address")
+const liveHost = Astro.site.hostname
 ---
 
-<script async is:inline define:vars={{ gaTrackingId }}>
+<script async is:inline define:vars={{ gaTrackingId, liveHost }}>
   // Guarded rather than returned early: the compiler rejects a top-level
   // return here, even though the emitted script is wrapped in a function.
-  if (gaTrackingId) {
+  if (location.hostname === liveHost || new URLSearchParams(location.search).get("analytics") === "1") {
     // Define dataLayer and gtag function.
     window.dataLayer = window.dataLayer || []
     function gtag() {

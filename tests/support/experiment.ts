@@ -121,9 +121,9 @@ export const test = base.extend<{ problems: string[]; noAnalytics: string[] }>({
    *
    * **This fixture exists because the suite moved onto a static build**, and it
    * is the change earning its keep on the first run. `GoogleAnalytics.astro`
-   * gates itself on `import.meta.env.PROD`, so `astro dev` never loaded it and
-   * nothing here ever saw it. A build does load it, and the suite immediately
-   * started talking to Google on every page that has a footer.
+   * then loaded in every build, and the suite immediately started talking to
+   * Google on every page that has a footer. It now loads at the public address
+   * or with `?analytics=1` only, which the tests that check it both use.
    *
    * Two separate problems, and the second is the one that matters:
    *

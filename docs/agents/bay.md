@@ -64,8 +64,9 @@ The main copy is meant to stay. Taking it down is Andrei's call.
 - **The addresses are made in `scripts/bay/lib.sh`** and nowhere else in the code.
   Its comment says what else a new domain needs.
 
-Visits to them count in the live site's Google Analytics, as visits to a preview
-do: all are production builds.
+Visits to them do not count in Google Analytics: only www.andrei.md loads it. To
+test the integration on a copy or a preview, add `?analytics=1` to the address. It
+then reports to the real property, for that page load.
 
 ## Making the container again
 
