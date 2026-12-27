@@ -14,6 +14,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 . scripts/bay/lib.sh
 die() { printf 'bay: %s\n' "$*" >&2; exit 1; }
+# Not another name picked here: a page at an address nobody expected is easy to
+# take for the wrong branch. A pull request ties its branch to its name.
+way_out="if this branch has no pull request yet, rename it (git branch -m NEW) and run this again; otherwise show it with pnpm run preview"
 
 git fetch -q origin main
 head=$(git rev-parse HEAD)
@@ -51,7 +54,7 @@ else
   # Before the build, so that a refusal costs nothing. Asked again at the swap.
   owner=$(ssh_ "$guest" "test -d $copies || { echo 'bay: the guest is not set up: run pnpm run bay main first' >&2; exit 1; }
     cat $copies/$host/branch 2>/dev/null || true")
-  [ -z "$owner" ] || [ "$owner" = "$branch" ] || die "$host is the copy of the branch $owner, so nothing was changed"
+  [ -z "$owner" ] || [ "$owner" = "$branch" ] || die "$host is the copy of the branch $owner, so nothing was changed. Its name makes the same address as this one's: $way_out"
 fi
 pnpm run build
 
@@ -67,12 +70,12 @@ ssh_ "$guest" "echo $page > $new/page && echo $at > $new/at"
 # The new files arrive whole beside the old ones, then take their place. Not an
 # older build's, though: main can move on, and go up, while one is building.
 hold
-ssh_ "$guest" "flock $copies sh -s $new $copies/$host" <<'GUEST'
+ssh_ "$guest" "flock $copies sh -s $new $copies/$host" <<'GUEST' || { code=$?; [ "$code" != 3 ] || die "$way_out"; exit "$code"; }
 set -e
 if [ -e "$2" ]; then
   cmp -s "$1/branch" "$2/branch" || {
     echo "bay: this address is now the copy of the branch $(cat "$2/branch"), so nothing was changed" >&2
-    exit 1
+    exit 3
   }
   [ "$(cat "$1/at")" -ge "$(cat "$2/at")" ] || {
     echo "bay: a deploy that started after this one is already up, so nothing was changed" >&2

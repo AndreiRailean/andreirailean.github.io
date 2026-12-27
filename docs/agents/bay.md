@@ -32,8 +32,9 @@ review in the same worktree goes blank for a few seconds and loses its bridge.
 
 **Sessions can do this at once.** A copy records its branch, and only that branch
 can replace it. Two branches whose names come out the same (`a/b` and `a-b`) are
-one address: the second is refused, so rename its branch. The main copy takes
-nothing but `origin/main`.
+one address: the second is refused, so rename its branch and run it again. Once it
+has a pull request, leave the name and use the preview: the clean-up finds a merge
+by the branch's name. The main copy takes nothing but `origin/main`.
 
 What a copy holds, as a commit and the time it was put there, is at `/REVISION`:
 
