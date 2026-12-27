@@ -1,11 +1,11 @@
-# /etc/caddy/Caddyfile on the guest andrei-md, put there by scripts/bay/deploy.sh.
+# /etc/caddy/Caddyfile on the guest andrei-md, put there by `pnpm run bay main`.
 {
-	admin off
 	auto_https off
 }
 
+# Every copy, main's and the branches', in the folder named for its address.
 :80 {
-	root * /srv/site
+	root * /var/lib/bay-copies/{host}/site
 	encode zstd gzip
 	# Ask every time, so a reload after a deploy never shows the old page.
 	header Cache-Control no-cache

@@ -125,13 +125,15 @@ add what it prints to that piece's presets, with `seed: "roll"` in place of its
 seed unless he wants that arrangement pinned. It never deploys: a check on `dist/`
 holds that. The `/preview` skill has the rest, and #305 the design.
 
-### The copy at home
+### The copies at home
 
-**A copy of the site stands at https://andrei.bay.siter.au**, on the home network
-only, and stays between sessions. It holds what was last put there, not `main`:
-when Andrei asks to update it, or to see something at home, run `pnpm run bay`
-from the checkout he wants on it. `docs/agents/bay.md` has what it is made of and
-how to make it again.
+**Review happens on the preview, above; a copy at home is for a state Andrei asks
+to keep up**, such as a piece left running for days or two branches side by side.
+It outlasts the session, but `pnpm run bridge` cannot see what is on its screen.
+`pnpm run bay` in a branch's worktree puts it at
+`https://andrei-BRANCH.bay.siter.au` until the branch has merged. The main copy is
+https://andrei.bay.siter.au: when he asks to update it, run `pnpm run bay main`
+from a clean worktree at `origin/main`. See `docs/agents/bay.md`.
 
 ### Wrapping up a session
 
