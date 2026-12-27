@@ -38,7 +38,9 @@ const marker = BRIDGE_MARKER
     if (params.get("bridge") === "0") return
     if (navigator.webdriver && !params.has("bridge")) return
 
-    const endpoint = `${location.protocol}//${location.hostname}:${port}/event`
+    // A preview opened by name (scripts/bay/preview.sh) has no port in its
+    // address, and the proxy that gives it the name passes /event on.
+    const endpoint = location.port ? `${location.protocol}//${location.hostname}:${port}/event` : "/event"
     const page = Math.random().toString(36).slice(2, 8)
     const t0 = performance.now()
     let broken = false

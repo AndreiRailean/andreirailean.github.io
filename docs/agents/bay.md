@@ -69,6 +69,17 @@ Visits to them do not count in Google Analytics: only www.andrei.md loads it. To
 test the integration on a copy or a preview, add `?analytics=1` to the address. It
 then reports to the real property, for that page load.
 
+## A preview's name
+
+`pnpm run preview` uses the same web proxy, and nothing else here: the preview
+stays on the machine that built it, and `https://andrei-dev-BRANCH.bay.siter.au`
+passes visits on to its port, and what the page posts to its bridge.
+`scripts/bay/preview.sh` puts the section there and takes it away.
+
+The name goes about thirty seconds after its preview stops, by the bridge's
+sidecar. One left by a machine that went down goes with the next `pnpm run preview`
+there.
+
 ## Making the container again
 
 If `~/.claude/skills/bay/bin/bay list` shows no `andrei-md`:

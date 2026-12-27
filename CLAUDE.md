@@ -15,8 +15,9 @@ Everything below is in `AGENTS.md` too. It is repeated here because these are
 the ones that have actually been broken, some by the person who wrote them down.
 
 1. **Show, do not describe.** Andrei approves what he sees in a browser.
-   `pnpm run preview` builds and serves; hand him the **tailscale or LAN** URL it
-   prints, never `localhost` — this is a VM and his browser is elsewhere. The
+   `pnpm run preview` builds and serves; hand him the URLs it prints, **the
+   named one first**, never `localhost` — this is a VM and his browser is
+   elsewhere. The
    `/preview` skill has the whole lifecycle. **Never `astro dev`** for this.
 
 2. **pnpm, not npm.** `pnpm install`, `pnpm run <script>`, `pnpm exec <tool>`.
