@@ -133,9 +133,10 @@ holds that. The `/preview` skill has the rest, and #305 the design.
 to keep up**, such as a piece left running for days or two branches side by side.
 It outlasts the session, but `pnpm run bridge` cannot see what is on its screen.
 `pnpm run bay` in a branch's worktree puts it at
-`https://andrei-BRANCH.bay.siter.au` until the branch has merged. The main copy is
-https://andrei.bay.siter.au: when he asks to update it, run `pnpm run bay main`
-from a clean worktree at `origin/main`. See `docs/agents/bay.md`.
+`https://andrei-BRANCH.bay.siter.au` until the branch has merged. The main copy,
+https://andrei.bay.siter.au, updates itself in the background after a merge. When
+a merge prints that the last update failed, read the end of the log it names and
+fix the cause. See `docs/agents/bay.md`.
 
 ### Wrapping up a session
 

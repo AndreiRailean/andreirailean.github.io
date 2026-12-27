@@ -2,17 +2,17 @@
 
 Copies of the site stand on the home network, for Andrei to open at home:
 
-| Copy          | Address                            | Put up or updated by |
-| ------------- | ---------------------------------- | -------------------- |
-| `main`        | https://andrei.bay.siter.au        | `pnpm run bay main`  |
-| Each branch's | `https://andrei-NAME.bay.siter.au` | `pnpm run bay`       |
+| Copy          | Address                            | Put up or updated by  |
+| ------------- | ---------------------------------- | --------------------- |
+| `main`        | https://andrei.bay.siter.au        | itself, after a merge |
+| Each branch's | `https://andrei-NAME.bay.siter.au` | `pnpm run bay`        |
 
 `NAME` is the branch in lower case with dashes for everything else:
 `feat/new-piece` is at `andrei-feat-new-piece`. The command prints the address.
 
 None of them is the public site, https://www.andrei.md, which GitHub Pages
-deploys from `main`. **They do not follow their branch**: each shows what was
-last put there until somebody runs the command again.
+deploys from `main`. **A branch's copy does not follow its branch**: it shows what
+was last put there until somebody runs the command again.
 
 **Working on something is what the preview is for** (`/preview`). It rebuilds
 faster, and its pages post what is on screen to `pnpm run bridge`. A copy has no
@@ -43,6 +43,25 @@ curl https://andrei.bay.siter.au/REVISION
 ```
 
 `-dirty` after the commit means the checkout had uncommitted or untracked files.
+
+## How the main copy follows `main`
+
+`.githooks/post-merge` starts `scripts/bay/follow.sh` when a checkout here takes in
+`main`, which `pr-land` does right after merging. It runs in the background, in a
+checkout of its own that it removes, and the copy is up to date about half a
+minute later. `pnpm run bay main` is for when that has failed.
+
+- **A merge made on GitHub shows once a checkout here merges `main`.** A rebase does
+  not start it, nor does a merge whose conflicts were settled with `git commit`: git
+  runs this hook for neither.
+- **A failed update leaves the old copy up, and the next merge here says so** and
+  tries again. What the last run printed is in `bay-main.log` in the clone's `.git`
+  folder, and the last failure in `bay-main.failed.log`. Read the end of them: a
+  build prints megabytes.
+- **An update counts once its deploy got to the end**, which `bay-main.deployed` in
+  the same folder records. The commit at `/REVISION` changes earlier than that.
+- **Taking the main copy down means taking that line out of the hook too**, or the
+  next merge puts it back.
 
 ## When one goes
 
