@@ -1,7 +1,9 @@
 #!/bin/sh
 #
-# Takes down the copies at home of branches that have merged
-# (scripts/bay/sweep.sh). It runs when any checkout here takes in main, and
+# Keeps the copies at home in step with main: takes down those of branches that
+# have merged (scripts/bay/sweep.sh), and updates main's own in the background
+# (scripts/bay/follow.sh). It runs when any checkout here takes in main, and
 # `pr-land` does that to the main checkout right after it merges, so nobody has
 # to remember. It never fails the merge, which git has made by now.
 scripts/bay/sweep.sh || true
+scripts/bay/follow.sh || true
