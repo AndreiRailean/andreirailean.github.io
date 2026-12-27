@@ -1,4 +1,0 @@
-# andrei.md: a copy of the site for Andrei to open at home. scripts/bay/deploy.sh in that repo puts it here
-http://andrei.bay.siter.au {
-	reverse_proxy andrei-md.bay.os1.siter.au:80
-}
