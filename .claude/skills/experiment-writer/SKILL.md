@@ -246,7 +246,7 @@ claim reported separately when it exists. If the suite later goes red, say so â€
 a piece under exploration is expected to be rough.
 
 ```bash
-pnpm run preview      # builds and serves in ~8s; hand him the tailscale or LAN URL
+pnpm run preview      # builds and serves in ~8s; hand him the URLs, the named one first
 pnpm run build:quick  # rebuild without restarting, so his URL keeps working
 ```
 

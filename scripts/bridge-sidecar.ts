@@ -1,6 +1,7 @@
-import { appendFileSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { execFileSync, spawnSync } from "node:child_process"
+import { appendFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
-import { dirname } from "node:path"
+import { dirname, join } from "node:path"
 import { BRIDGE_LOG, BRIDGE_MARKER, BRIDGE_STATE } from "../src/experiments/gallery/bridge.ts"
 import { previewState, reviewPort } from "../tests/support/review-port.ts"
 
@@ -15,7 +16,8 @@ import { previewState, reviewPort } from "../tests/support/review-port.ts"
  * exits. So `astro preview stop`, `/wrap-up` and a session dying all end it
  * without knowing it exists — a second thing to remember to stop is a second
  * thing that gets left running. The thirty seconds cover the first build, which
- * runs before the preview it belongs to has started.
+ * runs before the preview it belongs to has started. As it goes it takes away the
+ * name the preview had (`scripts/bay/preview.sh`), for the same reason.
  *
  * **It binds where the preview binds** — every interface, because Andrei's
  * browser is on another machine — and takes only small JSON posts, which it
@@ -97,6 +99,26 @@ function listen(port: number, left: number): void {
   })
 }
 
+/**
+ * Where to find `scripts/bay/preview.sh` when the preview has gone: here, or the
+ * main checkout, because a worktree is often removed right after its preview is
+ * stopped. Asked now, while there is a worktree to ask from.
+ */
+const checkouts = [process.cwd()]
+try {
+  const listed = execFileSync("git", ["worktree", "list", "--porcelain"], { encoding: "utf8" })
+  const main = /^worktree (.+)$/m.exec(listed)?.[1]
+  if (main !== undefined) checkouts.push(main)
+} catch {
+  // Not a git checkout. The next named preview tidies up instead.
+}
+
+function takeTheNameAway(): void {
+  const cwd = checkouts.find((checkout) => existsSync(join(checkout, "scripts/bay/preview.sh")))
+  if (cwd === undefined) return
+  spawnSync(join(cwd, "scripts/bay/preview.sh"), ["tidy"], { cwd, stdio: "ignore", timeout: 30_000 })
+}
+
 function stop(): void {
   try {
     rmSync(BRIDGE_STATE, { force: true })
@@ -111,7 +133,15 @@ process.on("SIGINT", stop)
 let seen = Date.now()
 setInterval(() => {
   if (previewAlive()) seen = Date.now()
-  else if (Date.now() - seen > GRACE_MS) stop()
+  else if (Date.now() - seen > GRACE_MS) {
+    // The port and the record first: a preview that starts from here on needs a
+    // sidecar of its own, on this port, because its pages have the port in them.
+    server.close()
+    server.closeAllConnections()
+    rmSync(BRIDGE_STATE, { force: true })
+    takeTheNameAway()
+    process.exit(0)
+  }
 }, POLL_MS)
 
 listen(reviewPort() + OFFSET, ATTEMPTS)

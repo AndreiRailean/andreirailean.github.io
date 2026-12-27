@@ -453,7 +453,7 @@ transcribe rather than write as you go.
 work on screen is part of finishing it, not a thing to ask permission for.
 
 - `pnpm run preview` builds and serves in about eight seconds. Hand him the
-  **tailscale or LAN** URL it prints — never `localhost`; this is a VM and his
+  URLs it prints, **the named one first** — never `localhost`; this is a VM and his
   browser is on another machine.
 - `pnpm run build:quick` rebuilds without restarting the server, so his URL and
   his bookmark keep working. The port is derived per worktree and is stable.

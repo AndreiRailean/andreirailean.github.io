@@ -1,4 +1,4 @@
-# Shared by deploy.sh and sweep.sh: where the copies at home live.
+# Shared by the scripts here: where the copies at home and the previews live.
 # shellcheck shell=bash
 # shellcheck disable=SC2034 # the scripts that source this use its variables
 
@@ -7,10 +7,15 @@
 # from whatever address it is asked for, so it needs no change when these do.
 # The proxy and the home gateway in front of it, in the `machines` repo, pass on
 # only NAME.bay.siter.au: another domain has to be let through there as well.
-host_of() { echo "$(page_of "$1").bay.siter.au"; }
+address_of() { echo "$1.bay.siter.au"; }
+host_of() { address_of "$(page_of "$1")"; }
 
 # What a copy's section is called on the bay's web proxy.
 page_of() { echo "andrei${1:+-$1}"; }
+
+# The same for a preview running on this machine. name_of never starts with
+# dev-, so it is no copy's.
+preview_page_of() { echo "andrei-dev-$1"; }
 
 # A branch as part of a hostname: at most 50 characters of a-z, 0-9 and dashes.
 # Two branches can come out the same; deploy.sh refuses the second.
@@ -22,6 +27,7 @@ name_of() {
     name=${name:0:43}
     name=${name%-}${name:+-}$(printf %s "$1" | sha256sum | cut -c 1-6)
   fi
+  case $name in dev-*) name=x-$name ;; esac
   echo "$name"
 }
 

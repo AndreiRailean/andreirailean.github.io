@@ -78,6 +78,25 @@ async function startBridge(): Promise<number | null> {
   return null
 }
 
+/**
+ * Gives the preview a name without a port, through the web proxy at home.
+ *
+ * Null when it cannot, with the reason printed: the addresses with a port work
+ * without the proxy, so a preview does without it.
+ */
+async function nameIt(port: number, bridge: number | null): Promise<string | null> {
+  try {
+    const { stdout } = await run("scripts/bay/preview.sh", ["up", String(port), String(bridge ?? "")], {
+      timeout: 30_000,
+    })
+    return stdout.trim()
+  } catch (error) {
+    const said = (error as { stderr?: string }).stderr?.trim()
+    console.warn(`\n  No name for this preview, so use an address with a port: ${said || String(error)}`)
+    return null
+  }
+}
+
 async function main(): Promise<void> {
   const bridge = await startBridge()
   await run("pnpm", ["run", "build:quick"], { env: process.env })
@@ -109,7 +128,15 @@ async function main(): Promise<void> {
   const urls: unknown = (state as { urls?: { network?: unknown } } | null)?.urls?.network
   const network = Array.isArray(urls) ? urls.filter((url): url is string => typeof url === "string") : []
 
+  // A sidecar left from a preview stopped half a minute ago may have given up
+  // during the build.
+  if (bridge !== null && bridgePort() !== bridge && (await startBridge()) !== bridge) {
+    console.warn("\n  The preview bridge moved to another port, so run this again before using `pnpm run bridge`.\n")
+  }
+
+  const named = await nameIt(port, bridge)
   console.log(`\n  Reviewable at:\n`)
+  if (named !== null) console.log(`    ${named}/   (at home)`)
   for (const url of network) console.log(`    ${url}`)
   if (network.length === 0) {
     console.log(`    (no network address bound — started without --host?)`)

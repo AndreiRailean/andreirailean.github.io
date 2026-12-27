@@ -9,7 +9,7 @@ description: Put the site in front of Andrei in a browser and manage the preview
 
 - The one command
 - The loop
-- The port is his bookmark
+- The address is his bookmark
 - Do not build while he is looking
 - What is on his screen: the bridge
 - Stopping it
@@ -28,9 +28,11 @@ build it, hand him the URL, and say what to look at.
 pnpm run preview
 ```
 
-It builds and serves, prints the address, and takes about eight seconds. Give
-him the **tailscale or LAN** URL it prints — never `localhost`, which he cannot
-open, because this runs on a VM and his browser is elsewhere.
+It builds and serves, prints the addresses, and takes about ten seconds. Give
+him **the named one first**, `https://andrei-dev-BRANCH.bay.siter.au`, which has no
+port to remember and works at home. The LAN and tailscale ones with a port are the
+same preview, and tailscale is the one for when he is out. Never `localhost`, which
+he cannot open, because this runs on a VM and his browser is elsewhere.
 
 Then say **what changed and what to look for**. A URL on its own makes him hunt.
 
@@ -47,13 +49,19 @@ He reviews a _state_, not a stream. There is no HMR and that is the point.
 Step 4 is the whole reason this is cheap: a rebuild takes four seconds and does
 **not** restart the server, so his tab and his bookmark keep working.
 
-## The port is his bookmark
+## The address is his bookmark
 
-Each worktree derives its own port from its path. It is **stable** — the same
-across rebuilds, restarts and sessions — so he can bookmark one address per
-branch and have several pieces on screen at once. Do not try to change it, and
+The name comes from the branch, and the port from the worktree's path. Both are
+**stable** — the same across rebuilds, restarts and sessions — so he can bookmark
+one address per branch and have several pieces on screen at once. Do not try to change it, and
 do not hand him a different one; read it back from what `pnpm run preview`
 prints, which comes from `.astro/preview.json` rather than from an assumption.
+
+When it says **No name for this preview**, the reason follows: the proxy at home did
+not answer, or another worktree's running preview has the name because the two
+branches come out the same (`a/b` and `a-b`). The addresses with a port still work,
+so hand him those. The name goes by itself about thirty seconds after the preview
+stops. How it works is in `docs/agents/bay.md`.
 
 ## Do not build while he is looking
 
