@@ -52,10 +52,14 @@ checkout of its own that it removes, and the copy is up to date about half a
 minute later. `pnpm run bay main` is for when that has failed.
 
 - **A merge made on GitHub shows once a checkout here merges `main`.** A rebase does
-  not start it: git runs this hook for merges only.
+  not start it, nor does a merge whose conflicts were settled with `git commit`: git
+  runs this hook for neither.
 - **A failed update leaves the old copy up, and the next merge here says so** and
   tries again. What the last run printed is in `bay-main.log` in the clone's `.git`
-  folder, and the last failure that was reported in `bay-main.failed.log`.
+  folder, and the last failure in `bay-main.failed.log`. Read the end of them: a
+  build prints megabytes.
+- **An update counts once its deploy got to the end**, which `bay-main.deployed` in
+  the same folder records. The commit at `/REVISION` changes earlier than that.
 - **Taking the main copy down means taking that line out of the hook too**, or the
   next merge puts it back.
 

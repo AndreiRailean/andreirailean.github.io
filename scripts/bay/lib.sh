@@ -58,4 +58,8 @@ hold() {
 }
 release() { exec 9>&-; }
 
-ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$@"; }
+# Gives up on a machine that goes silent after 45 seconds, not the system's two hours.
+ssh_() {
+  ssh -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
+    -o StrictHostKeyChecking=accept-new "$@"
+}

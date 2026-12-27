@@ -135,8 +135,8 @@ It outlasts the session, but `pnpm run bridge` cannot see what is on its screen.
 `pnpm run bay` in a branch's worktree puts it at
 `https://andrei-BRANCH.bay.siter.au` until the branch has merged. The main copy,
 https://andrei.bay.siter.au, updates itself in the background after a merge. When
-a merge prints that the last update failed, read the log it names and fix the
-cause. See `docs/agents/bay.md`.
+a merge prints that the last update failed, read the end of the log it names and
+fix the cause. See `docs/agents/bay.md`.
 
 ### Wrapping up a session
 

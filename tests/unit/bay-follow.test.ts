@@ -1,5 +1,16 @@
 import { spawnSync } from "node:child_process"
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
@@ -63,15 +74,17 @@ beforeEach(() => {
     "pnpm",
     `[ "$*" = "run bay main" ] || exit 0
 git rev-parse --short=12 HEAD >> ${at("deploys")}
-ps -o pgid= $$ > ${at("group")}
+ps -o sid=,pgid= $$ > ${at("ids")}
 # A build can leave a process behind, which must not hold up the next update.
 sleep 15 </dev/null >/dev/null 2>&1 &
 while [ -e ${at("busy")} ]; do sleep 0.05; done
 [ ! -e ${at("broken")} ] || { echo "the build broke"; exit 1; }
+[ ! -e ${at("overtaken")} ] || exit 4
 # As deploy.sh: it takes origin/main as it is now, or nothing.
 git fetch -q origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || exit 1
-echo "$(git rev-parse --short=12 HEAD) 2026-12-27T10:00:00Z 1" > ${at("revision")}`,
+echo "$(git rev-parse --short=12 HEAD) 2026-12-27T10:00:00Z 1" > ${at("revision")}
+[ ! -e ${at("half")} ] || { echo "the files are up, and Caddy is not"; exit 1; }`,
   )
 
   cpSync(join(root, "scripts/bay"), join(origin, "scripts/bay"), { recursive: true })
@@ -102,6 +115,15 @@ describe("the main copy", () => {
     // The checkout it built in is gone, and git has forgotten it.
     expect(readdirSync(at("cache"))).toEqual([])
     expect(run(clone, "git", "worktree", "list").stdout.trim().split("\n")).toHaveLength(1)
+  })
+
+  it("leaves another session's worktree known to git while its folder is away", async () => {
+    run(clone, "git", "worktree", "add", "-q", "--detach", at("theirs"))
+    renameSync(at("theirs"), at("moved"))
+    merge()
+    await ended()
+    renameSync(at("moved"), at("theirs"))
+    expect(head(at("theirs"))).toBeTruthy()
   })
 
   it("is left alone when it is at main already", async () => {
@@ -142,8 +164,8 @@ describe("the main copy", () => {
     run(clone, "git", "fetch", "-q")
     writeFileSync(at("busy"), "")
     run(at("branch"), "git", "merge", "-q", "--no-edit", "origin/main")
+    rmSync(at("branch"), { recursive: true })
     await until("the deploy started", () => deploys().length === 1)
-    run(clone, "git", "worktree", "remove", at("branch"))
     rmSync(at("busy"))
     await ended()
     expect(deploys()).toEqual([head(origin)])
@@ -173,13 +195,68 @@ describe("the main copy", () => {
   it("says so of one that was killed as well, and clears what it left", async () => {
     writeFileSync(at("busy"), "")
     merge()
-    await until("the deploy started", () => read(at("group")) !== "")
-    process.kill(-Number(read(at("group"))), "SIGKILL")
+    await until("the deploy started", () => read(at("ids")) !== "")
+    const [script, deploy] = read(at("ids")).split(/\s+/).map(Number)
+    process.kill(script!, "SIGKILL")
+    process.kill(-deploy!, "SIGKILL")
     await until("it is dead", idle)
     expect(readdirSync(at("cache"))).toHaveLength(1)
     rmSync(at("busy"))
     expect(merge()).toContain("failed")
     await until("the next one is up", () => served().startsWith(head(origin)))
     await until("its checkout is gone", () => readdirSync(at("cache")).length === 0)
+  })
+
+  it("gets past a checkout that a killed run had only half made", async () => {
+    merge()
+    await ended()
+    // What git leaves when it is killed while adding one: known, locked, and empty.
+    const work = join(
+      at("cache"),
+      /^[+ ]*work=.*\/(andrei\.md-bay-)/m.exec(read(join(clone, "scripts/bay/follow.sh")))![1]!,
+    )
+    const id = spawnSync("sha256sum", { input: realpathSync(join(clone, ".git")), encoding: "utf8" }).stdout.slice(0, 8)
+    run(clone, "git", "worktree", "add", "-q", "--lock", "--reason", "initializing", "--detach", `${work}${id}`)
+    rmSync(`${work}${id}`, { recursive: true })
+    mkdirSync(`${work}${id}`)
+    merge()
+    await until("the next one is up", () => served().startsWith(head(origin)))
+  })
+
+  it("does not take the new commit being up for a deploy that finished", async () => {
+    writeFileSync(at("half"), "")
+    merge()
+    await ended()
+    expect(served()).toContain(head(origin))
+    rmSync(at("half"))
+    // Main is where it was, and the update is made again.
+    const again = run(clone, ".githooks/post-merge").stderr
+    expect(again).toContain("failed")
+    await until("it was made again", () => deploys().length === 2)
+    await ended()
+    expect(run(clone, ".githooks/post-merge").stderr).not.toContain("failed")
+  })
+
+  it("does not call it failed when a later deploy took over", async () => {
+    writeFileSync(at("overtaken"), "")
+    merge()
+    await ended()
+    expect(merge()).not.toContain("failed")
+  })
+
+  it("gives up on a deploy that hangs, and says so at the next merge", async () => {
+    // The real limit is ten minutes; this one is a second.
+    const script = join(origin, "scripts/bay/follow.sh")
+    const short = readFileSync(script, "utf8").replace("timeout -k 10 600", "timeout -k 1 1")
+    expect(short).toContain("timeout -k 1 1 ")
+    writeFileSync(script, short)
+    run(origin, "git", "commit", "-qam", "a shorter limit")
+    writeFileSync(at("busy"), "")
+    merge()
+    await until("the deploy started", () => deploys().length === 1)
+    await ended()
+    rmSync(at("busy"))
+    expect(merge()).toContain("failed")
+    await until("the next one is up", () => served().startsWith(head(origin)))
   })
 })

@@ -79,7 +79,7 @@ if [ -e "$2" ]; then
   }
   [ "$(cat "$1/at")" -ge "$(cat "$2/at")" ] || {
     echo "bay: a deploy that started after this one is already up, so nothing was changed" >&2
-    exit 1
+    exit 4 # follow.sh tells this from a failure
   }
   mv "$2" "$1.old"
 fi
