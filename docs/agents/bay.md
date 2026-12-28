@@ -70,15 +70,21 @@ runs `scripts/bay/sweep.sh` when a checkout here takes in `main`, which `pr-land
 does right after merging, and every deploy runs it too. A branch that was never
 pushed, or whose pull request was closed unmerged, keeps its copy.
 
-The main copy is meant to stay. Taking it down is Andrei's call.
+The main copy and the container are permanent. A clean-up or a wrap-up leaves them
+alone and does not offer to remove them.
 
 ## What they are made of
 
-- **One container, `andrei-md`**, on `bay01`, the Proxmox host at home. Caddy in
+- **One hosting container, `andrei-md`**, on `bay01`, the Proxmox host at home. Caddy in
   it serves the folder named for the address it is asked for, in
   `/var/lib/bay-copies`. It holds nothing that is not built from this repo, so it
   has no backup, and Proxmox protects it against being destroyed. The `bay` skill
   has the commands and rules for the host.
+- **It hosts finished files and runs nothing of a copy's.** Each copy is built,
+  with its branch's own dependencies, before it gets there, so copies share only
+  Caddy and the disk and cannot clash over versions. Anything that needs a process
+  of its own (a server, a database, a package installed) gets a container of its
+  own, never a place in this one.
 - **A section for each on the bay's web proxy**, which gives it the HTTPS
   address. The scripts put it there and take it away.
 - **The addresses are made in `scripts/bay/lib.sh`** and nowhere else in the code.
@@ -107,7 +113,7 @@ If `~/.claude/skills/bay/bin/bay list` shows no `andrei-md`:
 bay=~/.claude/skills/bay/bin/bay
 $bay create andrei-md --cores 1 --memory 512 --disk 4 \
   --for "andrei.md: the copies of the site at https://andrei.bay.siter.au and https://andrei-BRANCH.bay.siter.au, for Andrei to open at home. docs/agents/bay.md in that repo has the rest" \
-  --until "Andrei no longer wants a copy at home. It is meant to stay, so ask him first"
+  --until "never. It is permanent: do not destroy it, clean it up or suggest either"
 $bay api PUT /nodes/bay01-os1/lxc/ID/config -d onboot=1 -d protection=1
 ssh-keygen -R andrei-md.bay.os1.siter.au   # the old guest's host key
 pnpm run bay main
