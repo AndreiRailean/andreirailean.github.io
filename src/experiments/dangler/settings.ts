@@ -396,7 +396,7 @@ export const CONTROLS: Control[] = [
  * comment used to say the opposite, which is how the note came to wear a hue
  * from a scene the piece had stopped running. These moved from 38 to 236 on
  * 2026-08-28 and the note's accent, written to match the old value, did not.
- * See CONTEXT.md on *primary*.
+ * See GLOSSARY.md on *primary*.
  *
  * So they no longer need to be a scene worth looking at, and their remaining
  * role is diminishing: with no way to record a preset from the UI, this is

@@ -404,7 +404,7 @@ export const CONTROLS: Control[] = [
  * comment used to claim the note's backdrop came from here. It did, and the two
  * agreed only because `offing` and these defaults are both hue 202; Dangler had
  * the same arrangement until its defaults moved and its note did not follow.
- * See CONTEXT.md on *primary*.
+ * See GLOSSARY.md on *primary*.
  *
  * Replacing them changes what every URL already shared means, and that is
  * explicitly **not** a reason to leave them alone — see the note on settling in

@@ -46,6 +46,6 @@ human note and its notes for agents together.
 points, not one.~~ Met on 2026-08-28 with two experiments; see the superseding
 record.
 
-**Vocabulary is the deliberate exception.** `../../CONTEXT.md` generalises across
+**Vocabulary is the deliberate exception.** `../../GLOSSARY.md` generalises across
 the section, because naming a shared concept binds no implementation — the cost
 of a wrong word is a rename, not a coupled component.

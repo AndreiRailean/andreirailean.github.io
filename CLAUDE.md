@@ -32,7 +32,7 @@ the ones that have actually been broken, some by the person who wrote them down.
    code the tools cannot reach, waiting that buys nothing, and a rule that
    depends on being remembered. `AGENTS.md` opens with why.
 
-5. **Read the context you are working in, not all of them.** `CONTEXT-MAP.md`
+5. **Read the context you are working in, not all of them.** `GLOSSARY-MAP.md`
    names the two bounded contexts and points at each one's glossary and
    decisions. An experiment imports nothing from the site.
 
@@ -40,7 +40,7 @@ the ones that have actually been broken, some by the person who wrote them down.
 
 | If you are working on           | Read                                                               |
 | ------------------------------- | ------------------------------------------------------------------ |
-| Anything at all                 | `AGENTS.md`, then `CONTEXT-MAP.md`                                 |
+| Anything at all                 | `AGENTS.md`, then `GLOSSARY-MAP.md`                                |
 | Tests, or the browser suite     | `tests/AGENTS.md`                                                  |
 | An experiment                   | `/experiment-writer`, then `src/experiments/AGENTS.md` and its own |
 | The showcase                    | `src/showcase/AGENTS.md`                                           |

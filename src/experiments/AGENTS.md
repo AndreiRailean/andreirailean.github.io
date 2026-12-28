@@ -44,7 +44,7 @@ a pure `reroll(settings, seed?)` from `settings.ts`.
 See `docs/adr/20260928-a-piece-is-a-library-behind-three-files.md`, which
 supersedes ADR-0002 and `20260828-the-piece-is-independent-the-gallery-is-not`.
 
-`CONTEXT.md` beside this file is the section's glossary. `docs/adr/` holds the
+`GLOSSARY.md` beside this file is the section's glossary. `docs/adr/` holds the
 decisions that shaped it — read the one covering an area before changing it, and
 say so explicitly if your work contradicts one rather than quietly overriding
 it. Vocabulary and decisions belonging to a single experiment stay in that
@@ -291,7 +291,7 @@ the index — four of the five recipes name no preset precisely because a bare U
 lands here — and both the backdrop a note runs behind its sheet and the hue its
 furniture is tinted from, which walkers reads for whether that furniture is
 light or dark as well. Promoting a preset to first therefore moves all of
-them together, which is the point of the arrangement. See `CONTEXT.md` on
+them together, which is the point of the arrangement. See `GLOSSARY.md` on
 _primary_, and `tests/unit/experiments-presets.test.ts` for the mechanical half.
 
 What does _not_ follow is inheritance: being first makes a preset the piece's
@@ -372,7 +372,7 @@ Both were shipped only by inference by the sessions that hit this (#201).
   wall is still a judgement, not a check. A runner **must tear itself down**: a
   wall mounts and unmounts repeatedly and is the only host that surfaces a
   leaked listener (#168); `embers/runner.ts` says so in its header. See
-  `CONTEXT-MAP.md` for what else the showcase obliges you to.
+  `GLOSSARY-MAP.md` for what else the showcase obliges you to.
 
 ### Two rules your preset literals must satisfy
 

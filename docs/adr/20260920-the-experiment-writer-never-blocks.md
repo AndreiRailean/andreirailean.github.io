@@ -29,7 +29,7 @@ A fourth thing surfaced separately. **The prose he starts a piece with exists
 nowhere durable.** It is typed into a session, and that session's transcript is
 unreadable by anything else and gone when it ends. Six pieces exist and not one
 of their seeds survives. That matters more here than it would elsewhere, because
-`CONTEXT.md` records that the section's central aim — _organic change_ — was
+`GLOSSARY.md` records that the section's central aim — _organic change_ — was
 "named by the pieces' author across four of them". His wording is the primary
 source for the concept the section is built around, and it has been discarded
 four times.

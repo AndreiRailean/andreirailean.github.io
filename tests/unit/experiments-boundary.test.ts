@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest"
 /**
  * Whether the experiments boundary is still a lint failure.
  *
- * `CONTEXT-MAP.md` and
+ * `GLOSSARY-MAP.md` and
  * `src/experiments/docs/adr/0001-experiments-inside-the-site-project.md` say an
  * experiment imports nothing from the site. `eslint.config.mjs` enforces it, and
  * this asserts the enforcement rather than the invariant — `pnpm run lint` over

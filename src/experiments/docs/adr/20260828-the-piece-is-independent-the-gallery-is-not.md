@@ -91,7 +91,7 @@ not a coincidence, it is the same seam seen from the other side.
 
 **Shared-among-experiments code that is not the control surface sits at the
 section level**, beside `poster.ts` and `window.d.ts`, which already mean exactly
-that. Not `src/lib/`: `CONTEXT-MAP.md` assigns that to the _site_, so putting
+that. Not `src/lib/`: `GLOSSARY-MAP.md` assigns that to the _site_, so putting
 experiment code there would invert the one rule the boundary has and make the
 eslint rule proposed in #47 unimplementable. Not `packages/` either — that is
 ADR-0001's option C, whose trigger is an experiment needing its own dependency or
@@ -128,7 +128,7 @@ way, as the section's does with the site.
   anything two pieces happen to share — a shared _rendering_ concern is still a
   violation. The test is whether a visitor would be confused to find it working
   differently in the next room.
-- `CONTEXT.md` gains **gallery** as a term, since the section now has a word for
+- `GLOSSARY.md` gains **gallery** as a term, since the section now has a word for
   the half that is common.
 
 ## Considered options

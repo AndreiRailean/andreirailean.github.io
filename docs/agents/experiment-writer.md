@@ -170,13 +170,13 @@ already decided:
 
 4. The rest of `src/experiments/AGENTS.md`: the packed address, posters, the
    console API, the three layers, verifying.
-5. `src/experiments/CONTEXT.md` — the glossary. _Piece, gallery, kit, placard,
+5. `src/experiments/GLOSSARY.md` — the glossary. _Piece, gallery, kit, placard,
    chrome, panel, note_ are precise; use them.
 6. The piece's own `AGENTS.md`, when you are changing one rather than starting
    one. They run 130–459 lines and they are where the traps are — **this one is
    not deferrable**, because it is the file that stops you rediscovering a trap
    the hard way.
-7. `AGENTS.md` at the root and `CONTEXT-MAP.md` for anything outside the section;
+7. `AGENTS.md` at the root and `GLOSSARY-MAP.md` for anything outside the section;
    `tests/AGENTS.md` whenever you touch a test.
 
 This file points, they rule. The order is here; the content is there, and the
@@ -307,7 +307,7 @@ hash**. It is a separate bounded context with its own owner and its own
 
 **Two sessions built pieces without knowing it existed**, and found out only
 when Andrei asked them to add presets to it. That was a routing failure rather
-than theirs: `CONTEXT-MAP.md` named two contexts and the showcase was in
+than theirs: `GLOSSARY-MAP.md` named two contexts and the showcase was in
 neither, so a session told to read the map and then its own context never met
 it. **The map now carries it as a third context**, with the consumer direction
 and this obligation on it (#212), so the routing reaches you — this section
@@ -378,7 +378,7 @@ guessed from its source.
 
 **Verbatim, not summarised.** This is the part that is easy to get wrong, because
 a tidy paraphrase looks more useful and is not. The section's own aim is named in
-`CONTEXT.md` as **organic change** — and the glossary records that it was "named
+`GLOSSARY.md` as **organic change** — and the glossary records that it was "named
 by the pieces' author across four of them". His phrasing _is_ the primary source
 for the concept the whole section is trading against, so the words are the
 artefact. Keep them; add your own reading underneath if it helps, marked as

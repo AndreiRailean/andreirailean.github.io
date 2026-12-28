@@ -54,7 +54,7 @@ declaration is global whether or not Dangler opts in: on Dangler's page
 than `unknown` — it type-checks calls that do not exist at runtime.
 
 **Put the declaration in `src/env.d.ts`.** Rejected on boundaries. That file is
-the Site context's, and `CONTEXT-MAP.md` has the dependency running one way
+the Site context's, and `GLOSSARY-MAP.md` has the dependency running one way
 only.
 
 ## Consequences

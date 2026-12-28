@@ -93,7 +93,7 @@ questions, not requests to save a preset or move a control: the work answers
 those. The test per sentence is whether it would still matter if the piece were
 rebuilt from nothing. His transcript dies with the session and the prose exists
 nowhere else. Verbatim, not
-summarised: `CONTEXT.md` records that the section's aim, _organic change_, was
+summarised: `GLOSSARY.md` records that the section's aim, _organic change_, was
 "named by the pieces' author across four of them", so his words are the primary
 source rather than raw material for a tidier sentence. Questions you could not
 answer go here too — not into a message to him.
@@ -145,11 +145,11 @@ head start, which section 0 says is the thing that matters. So stage it.
 
 3. The rest of `src/experiments/AGENTS.md` — the packed address, posters, the
    console API, the three layers, verifying.
-4. `src/experiments/CONTEXT.md` — the glossary, which is precise.
+4. `src/experiments/GLOSSARY.md` — the glossary, which is precise.
 5. **The piece's own `AGENTS.md`**, when changing one rather than starting one.
    130–459 lines each, they are where the traps are, and this one is **not**
    deferrable: it is what stops you rediscovering a trap the hard way.
-6. `AGENTS.md` at the root and `CONTEXT-MAP.md` for anything outside the section;
+6. `AGENTS.md` at the root and `GLOSSARY-MAP.md` for anything outside the section;
    `tests/AGENTS.md` when you touch a test.
 
 It points, they rule.

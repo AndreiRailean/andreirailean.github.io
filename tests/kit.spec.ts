@@ -767,7 +767,7 @@ test("publishes which preset is on screen, and stops when it is nobody's", async
  * rewritten to *that scene*, so a link copied without touching anything keeps
  * working when the featured preset changes; and the rewritten address restores
  * it. The escape hatches are read from the address as opened, before the
- * rewrite. `src/experiments/CONTEXT.md` on *primary*.
+ * rewrite. `src/experiments/GLOSSARY.md` on *primary*.
  */
 test("a bare address lands on the primary and is rewritten to the scene it landed on", async ({ page }) => {
   const experiment = await openKit(page, { idle: true })

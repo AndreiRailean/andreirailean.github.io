@@ -58,7 +58,7 @@ Three specific claims, each earned:
    piece stops reading as a field. Psyxels had to invert the relationship
    deliberately.
 
-**"Organic change" is the section's aim**, and it is now a term in `CONTEXT.md`.
+**"Organic change" is the section's aim**, and it is now a term in `GLOSSARY.md`.
 It is not a rule that can be checked. It is what these pieces are for, and it is
 the thing a large, static, isolated element costs.
 

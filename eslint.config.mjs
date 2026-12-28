@@ -91,7 +91,7 @@ export default defineConfig(
   },
 
   /**
-   * The experiments boundary, from `CONTEXT-MAP.md` and
+   * The experiments boundary, from `GLOSSARY-MAP.md` and
    * `src/experiments/docs/adr/0001-experiments-inside-the-site-project.md`: an
    * experiment imports nothing from the site — no layout, no stylesheet, no
    * component. The dependency runs one way, and the site may eventually link
@@ -150,7 +150,7 @@ export default defineConfig(
                */
               group: ["@/**", "!@/experiments", "!@/experiments/**"],
               message:
-                "An experiment imports nothing from the site — see CONTEXT-MAP.md and " +
+                "An experiment imports nothing from the site — see GLOSSARY-MAP.md and " +
                 "src/experiments/docs/adr/0001-experiments-inside-the-site-project.md. " +
                 "Copy what you need into src/experiments/, or share it at the section " +
                 "level beside poster.ts.",
@@ -165,7 +165,7 @@ export default defineConfig(
               group: ["../**/components/**", "../**/layouts/**", "../**/styles/**", "../**/lib/**"],
               message:
                 "An experiment imports nothing from the site, however the path is spelled — " +
-                "see CONTEXT-MAP.md and " +
+                "see GLOSSARY-MAP.md and " +
                 "src/experiments/docs/adr/0001-experiments-inside-the-site-project.md.",
             },
           ],

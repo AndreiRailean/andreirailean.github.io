@@ -171,7 +171,7 @@ One label, `keeper`, applied with `gh issue edit <n> --add-label keeper`. There 
 
 ### Domain docs
 
-Multi-context. `CONTEXT-MAP.md` at the root names each context and points at its glossary and decisions; there is no root `CONTEXT.md`. Read the map first, then only the context you are working in. See `docs/agents/domain.md` for the convention.
+Multi-context. `GLOSSARY-MAP.md` at the root names each context and points at its glossary and decisions; there is no root `GLOSSARY.md`. Read the map first, then only the context you are working in. See `docs/agents/domain.md` for the convention.
 
 ### The package manager
 

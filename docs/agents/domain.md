@@ -2,15 +2,15 @@
 
 How the engineering skills should consume this repo's domain documentation when exploring the codebase.
 
-This is a **multi-context** repo. `CONTEXT-MAP.md` at the root names each context
-and points at its glossary and its decisions; there is no root `CONTEXT.md`.
+This is a **multi-context** repo. `GLOSSARY-MAP.md` at the root names each context
+and points at its glossary and its decisions; there is no root `GLOSSARY.md`.
 
 ## Before exploring, read these
 
-- **`CONTEXT-MAP.md`** at the repo root — which contexts exist and where each
+- **`GLOSSARY-MAP.md`** at the repo root — which contexts exist and where each
   one's glossary and decisions live. Read the map first, then only the context
   you are working in.
-- **That context's `CONTEXT.md`** — its glossary / ubiquitous language.
+- **That context's `GLOSSARY.md`** — its glossary / ubiquitous language.
 - **`docs/adr/` at the root, and the context's own `docs/adr/`** — read the ADRs
   that touch the area you're about to work in.
 
@@ -20,12 +20,12 @@ If any of these files don't exist, **proceed silently**. Don't flag their absenc
 
 ```
 /
-├── CONTEXT-MAP.md              the contexts, and where each one's docs live
+├── GLOSSARY-MAP.md              the contexts, and where each one's docs live
 ├── docs/adr/
 │   └── 20260823-some-decision.md      cross-cutting: tooling, CI, conventions
 └── src/
     └── experiments/            a context
-        ├── CONTEXT.md          its glossary
+        ├── GLOSSARY.md          its glossary
         └── docs/adr/           its own decisions, so they travel with it
 ```
 
@@ -73,7 +73,7 @@ them, which the date stem in the filename pattern is what enforces.
 
 ## Use the glossary's vocabulary
 
-When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `CONTEXT.md`. Don't drift to synonyms the glossary explicitly avoids.
+When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.
 
 If the concept you need isn't in the glossary yet, that's a signal — either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
 

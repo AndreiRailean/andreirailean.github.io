@@ -683,7 +683,7 @@ export const SEED_BOUNDS = { min: 0, max: 99_999 }
  * The arbitrary place the piece starts from before anyone has touched it.
  *
  * **Not the primary**, which is `PRESETS[0]`. Nothing presentational may read
- * this — see `../CONTEXT.md`.
+ * this — see `../GLOSSARY.md`.
  */
 export const DEFAULT_SETTINGS: Settings = {
   density: 40,

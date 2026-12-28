@@ -125,7 +125,7 @@ describe("the conventions reach a session that reads nothing", () => {
 /**
  * A context nobody is routed to is a context nobody finds.
  *
- * `CONTEXT-MAP.md` is load-bearing in a way a list of directories does not look:
+ * `GLOSSARY-MAP.md` is load-bearing in a way a list of directories does not look:
  * `CLAUDE.md` and `docs/agents/experiment-writer.md` both say **read the context
  * you are working in, not all of them**, and both make the map the thing that
  * decides which. So an area missing from the map is not merely undocumented —
@@ -161,11 +161,11 @@ describe("the map routes to every context that exists", () => {
   })
 
   it.each(CONTEXTS)("names src/%s", (name) => {
-    const map = readFileSync("CONTEXT-MAP.md", "utf8")
+    const map = readFileSync("GLOSSARY-MAP.md", "utf8")
 
     expect(
       map.includes(`src/${name}`),
-      `CONTEXT-MAP.md does not mention src/${name}, which asserts a boundary by having its own ` +
+      `GLOSSARY-MAP.md does not mention src/${name}, which asserts a boundary by having its own ` +
         `AGENTS.md. Everything that routes a session reads this map and offers only what is on it, ` +
         `so that area is unreachable by anyone following the instructions — see #212.`,
     ).toBe(true)
