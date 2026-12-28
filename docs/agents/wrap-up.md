@@ -141,8 +141,8 @@ files there as another session's because it did not remember making them.
   installed packages do not follow the lockfile
   (`docs/agents/upgrading-dependencies.md`).
 - **The worktree you are in** is herdr's, not yours to remove.
-- **`/clean_gone`** sweeps every session's branches, so running it is Andrei's
-  call.
+- **Sweeping branches whose remote is gone** touches every session's work, so
+  it is Andrei's call.
 
 ## 5. Captures
 
