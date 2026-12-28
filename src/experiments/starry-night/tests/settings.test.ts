@@ -210,7 +210,7 @@ describe("presets", () => {
  *
  * The indirection is the point: the address a visitor copies has to describe the
  * sky in front of them rather than stand for "whatever is featured", or promoting
- * a preset changes what an already-shared link shows. See `CONTEXT.md` on
+ * a preset changes what an already-shared link shows. See `GLOSSARY.md` on
  * *primary*.
  */
 describe("landing", () => {

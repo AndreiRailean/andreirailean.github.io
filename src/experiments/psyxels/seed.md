@@ -98,7 +98,7 @@ sentence is reworded.
 
 ## 2026-08-30 — the black box, and the theme of every experiment
 
-**This is where _organic change_ is named**, and `src/experiments/CONTEXT.md`
+**This is where _organic change_ is named**, and `src/experiments/GLOSSARY.md`
 records it as the section's aim.
 
 > what looks odd is when mostly round pixels occupy square space and so large

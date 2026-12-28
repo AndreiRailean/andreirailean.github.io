@@ -13,7 +13,7 @@ half stands unchanged; the artefact half does not. See the correction at the end
 
 The site's home page wanted a piece running behind it. The obvious way to do
 that is to import the piece — and it is ruled out twice over. `AGENTS.md` forbids
-an experiment importing from the site, `CONTEXT-MAP.md` records that the site
+an experiment importing from the site, `GLOSSARY-MAP.md` records that the site
 links to nothing in experiments, and neither would survive a page that reached
 into `starry-night/starfield.ts`.
 

@@ -1,7 +1,7 @@
 # Crowd — notes for agents
 
 A first-person walk through a crowd. White circles on black, nothing else in the
-world: no ground, no bodies, no sky. Read `../AGENTS.md` and `../CONTEXT.md`
+world: no ground, no bodies, no sky. Read `../AGENTS.md` and `../GLOSSARY.md`
 first; this file is only what is particular to this piece.
 
 ## What the piece is, in his words

@@ -9,7 +9,7 @@ summary: settingsToQuery writes every setting rather than only what differs from
 
 ## Context
 
-A URL is the unit of sharing in this section. `CONTEXT.md` says so under
+A URL is the unit of sharing in this section. `GLOSSARY.md` says so under
 _Settings_: any state worth keeping can be copied, sent, or handed back to be
 saved as a preset. Nothing in the UI records a preset, so a link is the only way
 a scene someone found by dragging sliders survives at all.

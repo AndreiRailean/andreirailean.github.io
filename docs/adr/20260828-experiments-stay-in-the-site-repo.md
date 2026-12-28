@@ -18,7 +18,7 @@ names a revisit trigger. This record exists for what that one does not cover —
 the subdomain, and the fact that the repo and the origin are separable at all.
 
 The state that makes the question answerable is that **the coupling is already
-gone**. `CONTEXT-MAP.md` claims the two contexts share "a build, an origin and a
+gone**. `GLOSSARY-MAP.md` claims the two contexts share "a build, an origin and a
 deployment, and deliberately nothing else", and that is true in practice: an
 experiment imports nothing from the site, the site links to nothing in
 experiments, and the glossaries and ADRs are already separated. A split would

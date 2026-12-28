@@ -3,11 +3,11 @@
 This repo holds three bounded contexts. They share a build, an origin and a
 deployment, and deliberately nothing else.
 
-| Context         | Lives in                                                              | Glossary                     | Decisions                                       |
-| --------------- | --------------------------------------------------------------------- | ---------------------------- | ----------------------------------------------- |
-| **Site**        | `src/pages`, `src/components`, `src/layouts`, `src/styles`, `src/lib` | none yet                     | none yet                                        |
-| **Experiments** | `src/experiments`, `src/pages/experiments`                            | `src/experiments/CONTEXT.md` | `src/experiments/docs/adr`                      |
-| **Showcase**    | `src/showcase`, `src/pages/showcase`                                  | `src/showcase/AGENTS.md`     | `src/experiments/docs/adr` — see the note below |
+| Context         | Lives in                                                              | Glossary                      | Decisions                                       |
+| --------------- | --------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------- |
+| **Site**        | `src/pages`, `src/components`, `src/layouts`, `src/styles`, `src/lib` | none yet                      | none yet                                        |
+| **Experiments** | `src/experiments`, `src/pages/experiments`                            | `src/experiments/GLOSSARY.md` | `src/experiments/docs/adr`                      |
+| **Showcase**    | `src/showcase`, `src/pages/showcase`                                  | `src/showcase/AGENTS.md`      | `src/experiments/docs/adr` — see the note below |
 
 Decisions that cut across all three — tooling, CI, repo conventions — live in
 `docs/adr/` at the root.

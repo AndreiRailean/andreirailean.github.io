@@ -88,7 +88,7 @@ Then read what covers the area you are actually touching, rather than all of it
 every time. When the work is in the experiments section, that is:
 
 1. `src/experiments/AGENTS.md` — the section's rules.
-2. `src/experiments/CONTEXT.md` — the glossary. _Piece, gallery, kit, placard,
+2. `src/experiments/GLOSSARY.md` — the glossary. _Piece, gallery, kit, placard,
    chrome, panel, note_ all have precise meanings; use them.
 3. `src/experiments/docs/adr/20260828-the-piece-is-independent-the-gallery-is-not.md`
    — the three layers, and where the kit's bound sits.
