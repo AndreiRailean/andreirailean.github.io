@@ -86,6 +86,63 @@ test("reading it does not count as leaving", async ({ page }) => {
   await expect(root).toHaveAttribute("data-idle", "true", { timeout: 4000 })
 })
 
+test("closed under a cursor resting on its button, the button stays to be pressed again", async ({ page }) => {
+  await openWall(page)
+  const help = page.locator("dialog.help")
+  // By hand, because the furniture may have faded on a slow machine and
+  // `click()` waits for a target rather than moving to wake it. The first move
+  // wakes it, the second comes to rest.
+  const box = (await page.locator("[data-help-toggle]").boundingBox())!
+  await page.mouse.move(640, 450)
+  await expect(page.locator("#showcase")).toHaveAttribute("data-idle", "false")
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(help).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(help).toBeHidden()
+
+  // Past `IDLE_MS`. Faded, the button takes no clicks and the next one would
+  // land on the piece and hold it.
+  await page.waitForTimeout(3500)
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(help).toBeVisible()
+  await expect(page.locator("#showcase")).toHaveAttribute("data-paused", "false")
+})
+
+test("Enter dismisses it rather than following the first link", async ({ page }) => {
+  await openWall(page, "?idle=0")
+  const before = page.url()
+  await page.keyboard.press("?")
+  await expect(page.locator("dialog.help")).toBeVisible()
+  await page.keyboard.press("Enter")
+  await expect(page.locator("dialog.help")).toBeHidden()
+  expect(page.url()).toBe(before)
+})
+
+test("a drag that starts in the list and ends outside it does not close it", async ({ page }) => {
+  await openWall(page, "?idle=0")
+  await page.keyboard.press("?")
+  const help = page.locator("dialog.help")
+  await help.getByText("Last scene").hover()
+  await page.mouse.down()
+  await page.mouse.move(5, 450, { steps: 5 })
+  await page.mouse.up()
+  // Closing is synchronous with the click, so a beat is enough to have seen it.
+  await page.waitForTimeout(200)
+  await expect(help).toBeVisible()
+})
+
+test("holding `?` down opens it once rather than flickering", async ({ page }) => {
+  await openWall(page, "?idle=0")
+  // The second `down` with no `up` between is a repeat, as a held key sends.
+  await page.keyboard.down("?")
+  await page.keyboard.down("?")
+  await expect(page.locator("dialog.help")).toBeVisible()
+  await page.keyboard.up("?")
+})
+
 test("a parameter in the list is a link that turns it on", async ({ page }) => {
   await openWall(page, "?idle=0")
   await page.keyboard.press("?")

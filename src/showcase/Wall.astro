@@ -531,6 +531,11 @@ const entry = WALL[start]!
 
       <dialog class="help" data-showcase-furniture aria-label="All controls">
         <div class="list">
+          {/* First, because the dialog focuses the first thing it can: Enter on
+              opening should dismiss the list, not follow a link out of it. */}
+          <button type="button" data-help-close aria-label="Close">
+            ✕
+          </button>
           <section>
             <h2>Controls</h2>
             <dl data-mouse-only>
@@ -570,9 +575,6 @@ const entry = WALL[start]!
               ))}
             </dl>
           </section>
-          <button type="button" data-help-close aria-label="Close">
-            ✕
-          </button>
         </div>
       </dialog>
 

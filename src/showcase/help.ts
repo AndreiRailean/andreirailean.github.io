@@ -3,8 +3,8 @@
  *
  * `viewer.ts` is what acts on a key or a parameter, and this is what tells
  * somebody it exists. `tests/unit/showcase-help.test.ts` reads both and fails
- * when either has one the other does not, so a new parameter cannot ship
- * unlisted.
+ * when either has one the other does not. It knows a parameter by `params.get`
+ * and a key by its `case`, so a new one is read the same way.
  */
 
 import { PLAY_MS } from "@/showcase/viewer"

@@ -401,6 +401,8 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
   let idleTimer = 0
   /** Where the pointer last was, so it is not taken away from under a cursor resting on it. */
   let overFurniture = false
+  /** The same, as a point: closing the help changes what is under a cursor that has not moved. */
+  let pointer: { x: number; y: number } | null = null
 
   function setIdle(idle: boolean) {
     root.dataset.idle = String(idle)
@@ -801,6 +803,7 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
     "mousemove",
     (event) => {
       overFurniture = isFurniture(event.target)
+      pointer = { x: event.clientX, y: event.clientY }
       goActive()
     },
     { passive: true },
@@ -809,6 +812,7 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
   // Leaving the window is not resting on a button, whatever the last move said.
   root.addEventListener("mouseleave", () => {
     overFurniture = false
+    pointer = null
     goActive()
   })
 
@@ -836,15 +840,21 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
 
   root.querySelector("[data-help-toggle]")?.addEventListener("click", toggleHelp)
   help?.querySelector("[data-help-close]")?.addEventListener("click", toggleHelp)
-  // The list fills the dialog, so a click whose target is the dialog itself
-  // landed on the backdrop.
-  help?.addEventListener("click", (event) => {
-    if (event.target === help) help.close()
+  // The list fills the dialog, so a press whose target is the dialog itself
+  // landed on the backdrop. Both ends of the click have to: selecting text in
+  // the list and letting go outside it also reports the dialog as the target.
+  let pressedBackdrop = false
+  help?.addEventListener("pointerdown", (event) => {
+    pressedBackdrop = event.target === help
   })
-  // Every way of closing ends here, Escape included. The pointer's last move was
-  // over the list, which is gone, so it is not resting on anything.
+  help?.addEventListener("click", (event) => {
+    if (pressedBackdrop && event.target === help) help.close()
+  })
+  // Every way of closing ends here, Escape included. The cursor may now be
+  // resting on a control the list was covering, its own button most of all, and
+  // no move will come to say so.
   help?.addEventListener("close", () => {
-    overFurniture = false
+    overFurniture = pointer !== null && isFurniture(document.elementFromPoint(pointer.x, pointer.y))
     goActive()
   })
 
@@ -891,7 +901,8 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
         break
       case "?":
         event.preventDefault()
-        toggleHelp()
+        // Held down, it would open and close for as long as it was held.
+        if (!event.repeat) toggleHelp()
         break
     }
   })

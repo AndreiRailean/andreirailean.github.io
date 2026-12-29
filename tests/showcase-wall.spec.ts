@@ -37,8 +37,15 @@ test("the furniture arrives up and goes when nothing is moving", async ({ page }
 
   await expect(root).toHaveAttribute("data-idle", "true", { timeout: AFTER_THE_DELAY })
 
-  // All five pieces, because the whole point is that they behave as one thing.
-  for (const furniture of [".placard", ".counter", ".arrows", "[data-frame-toggle]", "[data-fullscreen-toggle]"]) {
+  // Every piece of it, because the whole point is that they behave as one thing.
+  for (const furniture of [
+    ".placard",
+    ".counter",
+    ".arrows",
+    "[data-frame-toggle]",
+    "[data-fullscreen-toggle]",
+    "[data-help-toggle]",
+  ]) {
     await expect(page.locator(furniture)).toHaveCSS("opacity", "0")
   }
 })
