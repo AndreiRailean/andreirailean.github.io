@@ -13,6 +13,7 @@
  * than a navigation. That is the whole reason the viewer holds a runner handle:
  * a page load per scene would be a page load per scene.
  */
+import { ADDRESS, KEYS, keyName, POINTER } from "@/showcase/help"
 import { WALL } from "@/showcase/wall"
 
 /** `front` is `/showcase/` itself, which names no entry — see `ViewerOptions` in viewer.ts. */
@@ -90,7 +91,7 @@ const entry = WALL[start]!
        * screen: `viewer.ts` sets `data-idle` after a couple of seconds without
        * a mouse, a key or a touch, and anything at all brings the lot back.
        *
-       * **One rule for five pieces of furniture**, rather than the three
+       * **One rule for all of the furniture**, rather than the three
        * different behaviours that were here before — a placard on a timer only
        * a tap could reset, a counter that never left, and three buttons that
        * dimmed in fullscreen and no further. The arrangement `Reel.astro`
@@ -114,7 +115,8 @@ const entry = WALL[start]!
       .counter,
       .arrows,
       [data-frame-toggle],
-      [data-fullscreen-toggle] {
+      [data-fullscreen-toggle],
+      [data-help-toggle] {
         transition: opacity 0.5s ease;
       }
 
@@ -122,7 +124,8 @@ const entry = WALL[start]!
       #showcase[data-idle="true"] .counter,
       #showcase[data-idle="true"] .arrows,
       #showcase[data-idle="true"] [data-frame-toggle],
-      #showcase[data-idle="true"] [data-fullscreen-toggle] {
+      #showcase[data-idle="true"] [data-fullscreen-toggle],
+      #showcase[data-idle="true"] [data-help-toggle] {
         opacity: 0;
         pointer-events: none;
       }
@@ -205,7 +208,8 @@ const entry = WALL[start]!
          the whole interface and an arrow is a thing to fat-finger. */
       .arrows button,
       [data-frame-toggle],
-      [data-fullscreen-toggle] {
+      [data-fullscreen-toggle],
+      [data-help-toggle] {
         position: absolute;
         display: grid;
         place-items: center;
@@ -224,7 +228,8 @@ const entry = WALL[start]!
 
       .arrows button:hover,
       [data-frame-toggle]:hover,
-      [data-fullscreen-toggle]:hover {
+      [data-fullscreen-toggle]:hover,
+      [data-help-toggle]:hover {
         opacity: 1;
       }
 
@@ -255,6 +260,14 @@ const entry = WALL[start]!
         font-size: 0.9rem;
       }
 
+      /* Kept on a touch device too: it has no `?` to press, and the address
+         works there as well as anywhere. */
+      [data-help-toggle] {
+        top: calc(1rem + env(safe-area-inset-top));
+        left: 7.75rem;
+        font-size: 0.95rem;
+      }
+
       @media (hover: none) and (pointer: coarse) {
         .arrows,
         [data-frame-toggle] {
@@ -263,6 +276,14 @@ const entry = WALL[start]!
 
         [data-fullscreen-toggle] {
           left: 1.25rem;
+        }
+
+        [data-help-toggle] {
+          left: 4.5rem;
+        }
+
+        .help [data-mouse-only] {
+          display: none;
         }
       }
 
@@ -330,6 +351,125 @@ const entry = WALL[start]!
         color: rgb(255 255 255 / 45%);
       }
 
+      /*
+       * The help. The piece stays visible behind it, dimmed enough to read over.
+       *
+       * No `display` on the dialog itself, which would show it while closed. Its
+       * cursor is its own, because `?idle=1` hides the page's and there are
+       * links in here to click.
+       */
+      .help {
+        box-sizing: border-box;
+        width: min(52rem, 100vw - 2rem);
+        max-height: calc(100dvh - 2rem);
+        padding: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+        border: 1px solid rgb(255 255 255 / 12%);
+        border-radius: 8px;
+        background: rgb(10 12 18 / 92%);
+        color: rgb(255 255 255 / 88%);
+        cursor: auto;
+      }
+
+      .help::backdrop {
+        background: rgb(4 5 8 / 55%);
+      }
+
+      .help .list {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+        gap: 1.5rem 2.5rem;
+        padding: 1.5rem 1.75rem 1.75rem;
+      }
+
+      .help h2 {
+        margin: 0 0 0.75rem;
+        font-size: 1.05rem;
+        font-weight: 500;
+      }
+
+      .help p {
+        margin: 0 0 0.75rem;
+        color: rgb(255 255 255 / 62%);
+        font-size: 0.82rem;
+      }
+
+      .help dl {
+        margin: 0;
+      }
+
+      .help dl + dl {
+        margin-top: 1.25rem;
+      }
+
+      .help dl > div {
+        display: grid;
+        grid-template-columns: 9.5rem 1fr;
+        gap: 0.75rem;
+        padding: 0.3rem 0;
+        align-items: baseline;
+      }
+
+      .help dt {
+        font-size: 0.85rem;
+      }
+
+      .help dd {
+        margin: 0;
+        color: rgb(255 255 255 / 70%);
+        font-size: 0.85rem;
+      }
+
+      .help kbd,
+      .help a {
+        font:
+          400 0.82rem/1.5 ui-monospace,
+          "SF Mono",
+          Menlo,
+          Consolas,
+          monospace;
+      }
+
+      .help kbd {
+        display: inline-block;
+        min-width: 1.4em;
+        padding: 0 0.35em;
+        border: 1px solid rgb(255 255 255 / 18%);
+        border-radius: 4px;
+        text-align: center;
+      }
+
+      .help a {
+        color: inherit;
+        text-underline-offset: 0.25em;
+        text-decoration-color: rgb(255 255 255 / 35%);
+        overflow-wrap: anywhere;
+      }
+
+      .help a:hover {
+        text-decoration-color: currentcolor;
+      }
+
+      .help [data-help-close] {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        width: 2.25rem;
+        height: 2.25rem;
+        border: 0;
+        border-radius: 999px;
+        background: none;
+        color: rgb(255 255 255 / 62%);
+        font-size: 1rem;
+        cursor: pointer;
+      }
+
+      .help [data-help-close]:hover {
+        color: rgb(255 255 255);
+      }
+
       [hidden] {
         display: none !important;
       }
@@ -339,7 +479,8 @@ const entry = WALL[start]!
         .counter,
         .arrows,
         [data-frame-toggle],
-        [data-fullscreen-toggle] {
+        [data-fullscreen-toggle],
+        [data-help-toggle] {
           transition: none;
         }
       }
@@ -378,6 +519,62 @@ const entry = WALL[start]!
       >
         ⛶
       </button>
+      <button
+        type="button"
+        data-help-toggle
+        data-showcase-furniture
+        aria-label="Show all controls (?)"
+        title="All controls (?)"
+      >
+        ?
+      </button>
+
+      <dialog class="help" data-showcase-furniture aria-label="All controls">
+        <div class="list">
+          <section>
+            <h2>Controls</h2>
+            <dl data-mouse-only>
+              {KEYS.map((row) => (
+                <div>
+                  <dt>
+                    {row.keys.map((key) => (
+                      <>
+                        <kbd>{keyName(key)}</kbd>{" "}
+                      </>
+                    ))}
+                  </dt>
+                  <dd>{row.does}</dd>
+                </div>
+              ))}
+            </dl>
+            <dl>
+              {POINTER.map((row) => (
+                <div data-mouse-only={row.mouse}>
+                  <dt>{row.how}</dt>
+                  <dd>{row.does}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <section>
+            <h2>In the address</h2>
+            <p>Add these after /showcase/, joined with &amp;. Each one here is a link.</p>
+            <dl>
+              {ADDRESS.map((row) => (
+                <div>
+                  <dt>
+                    <a href={`/showcase/${row.query}`}>{row.query}</a>
+                  </dt>
+                  <dd>{row.does}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <button type="button" data-help-close aria-label="Close">
+            ✕
+          </button>
+        </div>
+      </dialog>
 
       {/* Both marks, in one slot. Whichever is shown replaces the other rather
           than racing it, so a fast double-tap cannot leave both up. */}

@@ -92,9 +92,9 @@ const IDLE_MS = 2500
  * itself — embers builds up, psyxels is immediately what it is — and short
  * enough that a room notices the wall is a wall. It is a starting point rather
  * than a finding: `?play=45` is the control, which is the whole reason there is
- * no control.
+ * no control. Exported so the help can say the number.
  */
-const PLAY_MS = 30_000
+export const PLAY_MS = 30_000
 
 /** The shortest autoplay anyone can ask for, so `?play=0.01` cannot thrash a mount. */
 const PLAY_FLOOR_MS = 1000
@@ -304,6 +304,7 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
   const trouble = root.querySelector<HTMLElement>(".trouble")
   const held = root.querySelector<HTMLElement>(".mark.held")
   const playing = root.querySelector<HTMLElement>(".mark.playing")
+  const help = root.querySelector<HTMLDialogElement>("dialog.help")
 
   let at = start
   let mounted: Mounted | null = null
@@ -411,7 +412,8 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
    * **The timer does not run while the pointer rests on a control.** Idle
    * furniture takes no clicks, so fading a button out from under a stationary
    * cursor would turn the next click into a tap on the piece — which pauses it.
-   * The kit holds off for the same reason, on the panel.
+   * The kit holds off for the same reason, on the panel. Nor does it run while
+   * the help is open: somebody reading a list is not moving, and is there.
    */
   function goActive() {
     window.clearTimeout(idleTimer)
@@ -420,7 +422,7 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
       return
     }
     setIdle(false)
-    if (overFurniture) return
+    if (overFurniture || help?.open) return
     idleTimer = window.setTimeout(() => setIdle(true), IDLE_MS)
   }
 
@@ -814,6 +816,38 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
   // thing on screen and the button under it is invisible.
   window.addEventListener("focusin", () => goActive())
 
+  // --- the help, which is where the address parameters are written down -----
+
+  /**
+   * Everything the wall answers to, listed over the piece.
+   *
+   * A modal `<dialog>`, so Escape, the focus and showing above a fullscreen
+   * page are the browser's. **While it is open the wall's own input stands
+   * down**: the keys and the wheel belong to the list, which scrolls on a small
+   * screen. Taps never reach the wall because the dialog, backdrop included, is
+   * marked as furniture. The piece and `?play` carry on behind it.
+   */
+  function toggleHelp() {
+    if (!help) return
+    if (help.open) help.close()
+    else help.showModal()
+    goActive()
+  }
+
+  root.querySelector("[data-help-toggle]")?.addEventListener("click", toggleHelp)
+  help?.querySelector("[data-help-close]")?.addEventListener("click", toggleHelp)
+  // The list fills the dialog, so a click whose target is the dialog itself
+  // landed on the backdrop.
+  help?.addEventListener("click", (event) => {
+    if (event.target === help) help.close()
+  })
+  // Every way of closing ends here, Escape included. The pointer's last move was
+  // over the list, which is gone, so it is not resting on anything.
+  help?.addEventListener("close", () => {
+    overFurniture = false
+    goActive()
+  })
+
   // --- the keyboard, which is how this is looked at on a desktop -----------
 
   window.addEventListener("keydown", (event) => {
@@ -821,6 +855,7 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
     // even though it means nothing to the wall.
     goActive()
     if (event.metaKey || event.ctrlKey || event.altKey) return
+    if (help?.open && event.key !== "?") return
     switch (event.key) {
       case "ArrowDown":
       case "ArrowRight":
@@ -854,6 +889,10 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
         event.preventDefault()
         go(wall.length - 1)
         break
+      case "?":
+        event.preventDefault()
+        toggleHelp()
+        break
     }
   })
 
@@ -865,6 +904,7 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
     "wheel",
     (event) => {
       goActive()
+      if (help?.open) return
       if (Math.abs(event.deltaY) < 8) return
       window.clearTimeout(wheelTimer)
       wheelTimer = window.setTimeout(() => {

@@ -145,6 +145,7 @@ const SHARED_SPECS = [
   "tests/kit.spec.ts",
   "tests/reel.spec.ts",
   "tests/showcase-autoplay.spec.ts",
+  "tests/showcase-help.spec.ts",
   "tests/showcase-wall.spec.ts",
   "tests/showcase.spec.ts",
   "tests/theme.spec.ts",
