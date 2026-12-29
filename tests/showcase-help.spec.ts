@@ -143,6 +143,20 @@ test("holding `?` down opens it once rather than flickering", async ({ page }) =
   await page.keyboard.up("?")
 })
 
+test("leaving fullscreen closes it, since the browser keeps that Escape for itself", async ({ page }) => {
+  await openWall(page, "?idle=0")
+  await page.keyboard.press("f")
+  await expect(page.locator("#showcase")).toHaveAttribute("data-fullscreen", "true")
+  await page.keyboard.press("?")
+  await expect(page.locator("dialog.help")).toBeVisible()
+
+  // Not by pressing Escape: a headless browser hands that to the page, where a
+  // real window leaves fullscreen with it.
+  await page.evaluate(() => document.exitFullscreen())
+  await expect(page.locator("#showcase")).toHaveAttribute("data-fullscreen", "false")
+  await expect(page.locator("dialog.help")).toBeHidden()
+})
+
 test("a parameter in the list is a link that turns it on", async ({ page }) => {
   await openWall(page, "?idle=0")
   await page.keyboard.press("?")
