@@ -19,16 +19,19 @@ link or a reload lands on exactly.
 ```
 src/showcase/wall.ts          the published scenes, in order. Hand-curated. Data only.
 src/showcase/viewer.ts        mounts one scene, swaps in place, owns the room's controls.
+src/showcase/help.ts          what the `?` overlay lists: keys, gestures, address parameters. Data only.
 src/showcase/Wall.astro       the document and all of its chrome.
 src/pages/showcase/           /showcase/ and a page per entry. Both render Wall.astro.
 tests/unit/showcase-wall.test.ts   every pin names a committed runner of the right piece.
 tests/unit/showcase-play.test.ts   what `?play` asks for, and the order a shuffled wall walks in.
+tests/unit/showcase-help.test.ts   the help lists every key and parameter the viewer reads, and no other.
+tests/showcase-help.spec.ts   the overlay: opening, closing, and the wall standing still under it.
 tests/showcase-wall.spec.ts   the furniture: up while somebody is moving, gone when nobody is.
 tests/showcase-autoplay.spec.ts   the wall stepping, by itself and by hand: wrapping, shuffling, holding when held.
 ```
 
 **The furniture is hidden by default.** The placard, the counter, the arrows and
-the two toggles all come and go on one state — `#showcase[data-idle]`, set by
+the three buttons all come and go on one state — `#showcase[data-idle]`, set by
 `viewer.ts` after `IDLE_MS` without a mouse, a key or a touch — and the cursor
 goes with them. Anything at all brings the lot back. `?idle=0` pins it on and
 `?idle=1` pins it away, which is the only reason a check can click a toggle
@@ -36,10 +39,17 @@ without racing a fade.
 
 ## The address is the only control
 
-Four query parameters, and **deliberately no UI for any of them**. The case they
-were built for is a kiosk: a TV on a dedicated machine with no keyboard and
-nobody standing at it, configured once by the address it boots to. A panel would
-be furniture on the surface whose whole recent history is having less of it.
+Four query parameters, and **nothing on the page sets one**. The case they were
+built for is a kiosk: a TV on a dedicated machine with no keyboard and nobody
+standing at it, configured once by the address it boots to. A panel would be
+furniture on the surface whose whole recent history is having less of it.
+
+**They are written down on the page, though**, because Andrei kept forgetting
+them: `?`, or the `?` button among the furniture, opens a list of every key,
+gesture and parameter. Each parameter there is a plain link to its address, so
+the address is still the only control. The list is `help.ts`, and a check
+compares it with what `viewer.ts` reads, so a new key or parameter is added in
+both.
 
 | parameter             | what it does                                                                                     |
 | --------------------- | ------------------------------------------------------------------------------------------------ |

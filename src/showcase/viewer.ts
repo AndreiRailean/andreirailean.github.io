@@ -92,9 +92,9 @@ const IDLE_MS = 2500
  * itself — embers builds up, psyxels is immediately what it is — and short
  * enough that a room notices the wall is a wall. It is a starting point rather
  * than a finding: `?play=45` is the control, which is the whole reason there is
- * no control.
+ * no control. Exported so the help can say the number.
  */
-const PLAY_MS = 30_000
+export const PLAY_MS = 30_000
 
 /** The shortest autoplay anyone can ask for, so `?play=0.01` cannot thrash a mount. */
 const PLAY_FLOOR_MS = 1000
@@ -304,6 +304,7 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
   const trouble = root.querySelector<HTMLElement>(".trouble")
   const held = root.querySelector<HTMLElement>(".mark.held")
   const playing = root.querySelector<HTMLElement>(".mark.playing")
+  const help = root.querySelector<HTMLDialogElement>("dialog.help")
 
   let at = start
   let mounted: Mounted | null = null
@@ -400,6 +401,8 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
   let idleTimer = 0
   /** Where the pointer last was, so it is not taken away from under a cursor resting on it. */
   let overFurniture = false
+  /** The same, as a point: closing the help changes what is under a cursor that has not moved. */
+  let pointer: { x: number; y: number } | null = null
 
   function setIdle(idle: boolean) {
     root.dataset.idle = String(idle)
@@ -411,7 +414,8 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
    * **The timer does not run while the pointer rests on a control.** Idle
    * furniture takes no clicks, so fading a button out from under a stationary
    * cursor would turn the next click into a tap on the piece — which pauses it.
-   * The kit holds off for the same reason, on the panel.
+   * The kit holds off for the same reason, on the panel. Nor does it run while
+   * the help is open: somebody reading a list is not moving, and is there.
    */
   function goActive() {
     window.clearTimeout(idleTimer)
@@ -420,7 +424,7 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
       return
     }
     setIdle(false)
-    if (overFurniture) return
+    if (overFurniture || help?.open) return
     idleTimer = window.setTimeout(() => setIdle(true), IDLE_MS)
   }
 
@@ -799,6 +803,7 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
     "mousemove",
     (event) => {
       overFurniture = isFurniture(event.target)
+      pointer = { x: event.clientX, y: event.clientY }
       goActive()
     },
     { passive: true },
@@ -807,12 +812,51 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
   // Leaving the window is not resting on a button, whatever the last move said.
   root.addEventListener("mouseleave", () => {
     overFurniture = false
+    pointer = null
     goActive()
   })
 
   // Tabbing to a control has to bring it back, or the focus ring is the only
   // thing on screen and the button under it is invisible.
   window.addEventListener("focusin", () => goActive())
+
+  // --- the help, which is where the address parameters are written down -----
+
+  /**
+   * Everything the wall answers to, listed over the piece.
+   *
+   * A modal `<dialog>`, so Escape, the focus and showing above a fullscreen
+   * page are the browser's. **While it is open the wall's own input stands
+   * down**: the keys and the wheel belong to the list, which scrolls on a small
+   * screen. Taps never reach the wall because the dialog, backdrop included, is
+   * marked as furniture. The piece and `?play` carry on behind it.
+   */
+  function toggleHelp() {
+    if (!help) return
+    if (help.open) help.close()
+    else help.showModal()
+    goActive()
+  }
+
+  root.querySelector("[data-help-toggle]")?.addEventListener("click", toggleHelp)
+  help?.querySelector("[data-help-close]")?.addEventListener("click", toggleHelp)
+  // The list fills the dialog, so a press whose target is the dialog itself
+  // landed on the backdrop. Both ends of the click have to: selecting text in
+  // the list and letting go outside it also reports the dialog as the target.
+  let pressedBackdrop = false
+  help?.addEventListener("pointerdown", (event) => {
+    pressedBackdrop = event.target === help
+  })
+  help?.addEventListener("click", (event) => {
+    if (pressedBackdrop && event.target === help) help.close()
+  })
+  // Every way of closing ends here, Escape included. The cursor may now be
+  // resting on a control the list was covering, its own button most of all, and
+  // no move will come to say so.
+  help?.addEventListener("close", () => {
+    overFurniture = pointer !== null && isFurniture(document.elementFromPoint(pointer.x, pointer.y))
+    goActive()
+  })
 
   // --- the keyboard, which is how this is looked at on a desktop -----------
 
@@ -821,6 +865,7 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
     // even though it means nothing to the wall.
     goActive()
     if (event.metaKey || event.ctrlKey || event.altKey) return
+    if (help?.open && event.key !== "?") return
     switch (event.key) {
       case "ArrowDown":
       case "ArrowRight":
@@ -854,6 +899,11 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
         event.preventDefault()
         go(wall.length - 1)
         break
+      case "?":
+        event.preventDefault()
+        // Held down, it would open and close for as long as it was held.
+        if (!event.repeat) toggleHelp()
+        break
     }
   })
 
@@ -865,6 +915,7 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
     "wheel",
     (event) => {
       goActive()
+      if (help?.open) return
       if (Math.abs(event.deltaY) < 8) return
       window.clearTimeout(wheelTimer)
       wheelTimer = window.setTimeout(() => {
