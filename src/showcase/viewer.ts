@@ -741,6 +741,10 @@ export function mountViewer(options: ViewerOptions | null = boot()): void {
     root.dataset.fullscreen = String(isFullscreen())
     if (isFullscreen()) void holdWake()
     else void dropWake()
+    // In the fullscreen `f` asks for, the browser takes Escape for itself: the
+    // page leaves fullscreen and never sees the key. So the list goes with it,
+    // or it would need a second press.
+    if (!isFullscreen() && help?.open) help.close()
     // Every piece re-measures on window resize and nothing else, and entering
     // fullscreen changes the viewport without always emitting one.
     requestAnimationFrame(() => window.dispatchEvent(new Event("resize")))
